@@ -65,7 +65,7 @@ class Tensor(Derivatives, Products):
             self._data = data
             self._refs = _refs
         self._refs.add(self)                                 # every tensor using these numbers
-        self.indices = tuple(indices)
+        self._indices = tuple(indices)
         self.label = label
         for s in self.indices:
             if not isinstance(s, Index):
@@ -142,6 +142,12 @@ class Tensor(Derivatives, Products):
 
     def __repr__(self):
         return f"{self.label or 'Tensor'}{self.declaration()}"
+
+    @property
+    def indices(self):
+        """The indices, in order (a tuple). Read-only: a tensor's indices are checked when it is made,
+        so they can't be changed afterwards (relabel_indices, swaps and as_form give new tensors)."""
+        return self._indices
 
     @property
     def data(self):
