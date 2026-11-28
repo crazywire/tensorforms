@@ -432,10 +432,11 @@ class Tensor(Derivatives, Products):
                       copy=False)
 
     # ---------- raising and lowering (needs the manifold's metric) ----------
-    def _flip(self, index, to, metric):
-        """Make one value index point `to` (up or down), multiplying by `metric` along it.
+    def _raise_or_lower(self, index, metric):
+        """The metric on one value index, in place: g lowers it (↑ → ↓), g⁻¹ raises it (↓ → ↑).
         The index may be left out only when the tensor has exactly one."""
-        name = "lower" if to == "down" else "raise_"
+        variance = metric.indices[0].variance               # "down" for g, "up" for g⁻¹
+        name = "lower" if variance == "down" else "raise_"
         if index is None:
             if len(self.indices) != 1:
                 raise IndexMismatchError(f"{name}: the index must be named for {self.declaration()}")
@@ -444,18 +445,18 @@ class Tensor(Derivatives, Products):
         s = self.indices[i]
         if s.is_form:
             raise IndexMismatchError(f"{name}: {s!r} must be a value index")
-        if s.variance == to:
-            raise IndexMismatchError(f"{name}: {s!r} must be {'up' if to == 'down' else 'down'}")
+        if s.variance == variance:
+            raise IndexMismatchError(f"{name}: {s!r} must be {'up' if variance == 'down' else 'down'}")
         return self.apply(metric, i, 1)._new(label=self.label)  # the metric on index i, in place
 
     def lower(self, index=None):
         """g on one up value index: ↑ → ↓. Same physics; raise_ undoes it exactly.
         v.lower() for a vector; R.lower("ρ") for a tensor with more than one index."""
-        return self._flip(index, "down", self.manifold.g)
+        return self._raise_or_lower(index, self.manifold.g)
 
     def raise_(self, index=None):
         """g⁻¹ on one down value index: ↓ → ↑. Same physics; lower undoes it exactly."""
-        return self._flip(index, "up", self.manifold.ginv)
+        return self._raise_or_lower(index, self.manifold.ginv)
 
     # ---------- inverse ----------
     def inverse(self):
