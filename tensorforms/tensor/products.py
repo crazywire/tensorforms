@@ -160,30 +160,26 @@ class Products:
         v lowered."""
         _assert_tensor(A)
         _assert_same_manifold(self, A)
-        i, eat = self.position(a), A.position(b)
-        s, e = self.indices[i], A.indices[eat]
-        vals, forms = A._value_positions(), A._form_positions()
-        if len(vals) != 2:
+        i, j = self.position(a), A.position(b)
+        si, sj = self.indices[i], A.indices[j]
+        k = len(A._form_positions())                       # A is values then forms: values at 0 and 1
+        if len(A.indices) - k != 2:
             raise IndexMismatchError(f"apply: A must have exactly two value indices, not {A.declaration()}")
-        if e.is_form:
-            raise IndexMismatchError(f"apply: A's {e!r} must be a value index")
-        if not e.pairs_with(s):
-            raise IndexMismatchError(f"apply: A's {e!r} must pair with {s!r}")
-        put = next(m for m in vals if m != eat)
-        p = A.index(put)
-        if s.is_form and p.is_up:
-            raise IndexMismatchError(f"apply: {s!r} is a form index, so A's {p!r} must be down")
-        data = np.tensordot(A.data, self.data, axes=([eat], [i]))   # [A's put and forms, in A's order; X's others]
-        a_rest = [m for m in range(len(A.indices)) if m != eat]
-        n, k = len(self.indices), len(forms)
-        x_axis = {m: k + 1 + pos for pos, m in enumerate(m for m in range(n) if m != i)}
-        source = [a_rest.index(put) if m == i else x_axis[m] for m in range(n)]
-        at = next((m for m, t in enumerate(self.indices) if t.is_form), n)    # first among the forms
-        data = np.transpose(data, source[:at] + [a_rest.index(f) for f in forms] + source[at:])
+        if j > 1:
+            raise IndexMismatchError(f"apply: A's {sj!r} must be a value index")
+        if not sj.pairs_with(si):
+            raise IndexMismatchError(f"apply: A's {sj!r} must pair with {si!r}")
+        other = A.indices[1 - j]                           # A's other value index: it takes i's place
+        if si.is_form and other.is_up:
+            raise IndexMismatchError(f"apply: {si!r} is a form index, so A's {other!r} must be down")
+        at = len(self._value_positions())                  # where X's form indices start
+        data = np.tensordot(A.data, self.data, axes=([j], [i]))   # A's other, A's forms, then X's other indices
+        data = np.moveaxis(data, 0, k + i)                         # A's other into i's place
+        data = np.moveaxis(data, range(k), range(at, at + k))      # A's forms first among X's forms
         others = [t.label for m, t in enumerate(self.indices) if m != i]
-        label = s.label if p.space is s.space else _new_label(p.space, self.manifold, others)  # a new space: its own letters
-        rest = [Index(label, p.space, p.variance, s.type) if m == i else t for m, t in enumerate(self.indices)]
-        new = _rename_clashes(self.manifold, [t.label for t in rest], [A.indices[f] for f in forms])
+        label = si.label if other.space is si.space else _new_label(other.space, self.manifold, others)  # a new space: its own letters
+        rest = [Index(label, other.space, other.variance, si.type) if m == i else t for m, t in enumerate(self.indices)]
+        new = _rename_clashes(self.manifold, [t.label for t in rest], list(A.indices[2:]))
         return type(self)(self.manifold, data, rest[:at] + new + rest[at:], None, copy=False)
 
     def otimes(self, other):
