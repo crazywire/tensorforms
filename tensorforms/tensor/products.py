@@ -173,15 +173,15 @@ class Products:
         sk = A.indices[k]
         if si.is_form and sk.is_up:
             raise IndexMismatchError(f"apply: A's {sk!r} must be down to replace the form index {si!r}")
-        at = len(self._value_positions())                  # where X's form indices start
+        nv = len(self._value_positions())                  # X's number of value indices: its forms start here
         data = np.tensordot(A.data, self.data, axes=([j], [i]))   # A's other, A's forms, then X's other indices
         data = np.moveaxis(data, 0, nf + i)                        # A's other into i's place
-        data = np.moveaxis(data, range(nf), range(at, at + nf))    # A's forms first among X's forms
+        data = np.moveaxis(data, range(nf), range(nv, nv + nf))    # A's forms right after X's values
         others = [t.label for m, t in enumerate(self.indices) if m != i]
         label = si.label if sk.space is si.space else _new_label(sk.space, self.manifold, others)  # a new space: its own letters
         rest = [Index(label, sk.space, sk.variance, si.type) if m == i else t for m, t in enumerate(self.indices)]
         new = _rename_clashes(self.manifold, [t.label for t in rest], list(A.indices[2:]))
-        return type(self)(self.manifold, data, rest[:at] + new + rest[at:], None, copy=False)
+        return type(self)(self.manifold, data, rest[:nv] + new + rest[nv:], None, copy=False)
 
     def otimes(self, other):
         """Tensor product A ⊗ B: pair nothing, keep every index.
