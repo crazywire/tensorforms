@@ -103,11 +103,6 @@ class Derivatives:
 
 # ---------------------------------------------------------------- helpers
 
-def _insert_position(X):
-    """Where new form indices go: first among the form indices."""
-    return next((i for i, s in enumerate(X.indices) if s.is_form), len(X.indices))
-
-
 def _new_form_indices(X, count):
     """`count` fresh form indices, with names unused by X."""
     M, used = X.manifold, X._index_labels()
@@ -138,8 +133,8 @@ def _zero_with_new_indices(X, count):
 
 
 def _with_new_indices(X, count):
-    pos = _insert_position(X)
-    return pos, (*X.indices[:pos], *_new_form_indices(X, count), *X.indices[pos:])
+    nv = len(X._value_positions())          # X's forms start here: new form indices go first among them
+    return nv, (*X.indices[:nv], *_new_form_indices(X, count), *X.indices[nv:])
 
 
 def _d(X, pos):
