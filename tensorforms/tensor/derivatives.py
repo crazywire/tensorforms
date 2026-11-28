@@ -31,8 +31,9 @@ class Derivatives:
 
     def d(self):
         """Plain d: one new form index, first among the form indices. Needs only the coordinates."""
-        nv = len(self._value_positions())                 # d's axis goes first among the forms
-        return type(self)(self.manifold, _d(self, nv), _with_new_indices(self, 1), None, copy=False)
+        nv = len(self._value_positions())                 # d's index goes first among the forms
+        indices = (*self.indices[:nv], *_fresh_form_indices(self, 1), *self.indices[nv:])
+        return type(self)(self.manifold, _d(self, nv), indices, None, copy=False)
 
     def wedge_d(self):
         """Wedge d: d∧X. Antisymmetrize X's form indices, take d, then (p+1)·Alt. No Γ."""
@@ -65,7 +66,8 @@ class Derivatives:
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on every index. X is never differentiated."""
         M = self.manifold
-        Y = M.zeros(*_with_new_indices(self, 2))
+        nv = len(self._value_positions())                 # R's two form indices go first among the forms
+        Y = M.zeros(*self.indices[:nv], *_fresh_form_indices(self, 2), *self.indices[nv:])
         if not M.has_metric():
             return Y
         _assert_tangent_space(self)
@@ -77,7 +79,8 @@ class Derivatives:
         p = len(self._form_positions())
         Xa = self.alt()
         M = self.manifold
-        Y = M.zeros(*_with_new_indices(Xa, 2))
+        nv = len(Xa._value_positions())                   # R's two form indices go first among the forms
+        Y = M.zeros(*Xa.indices[:nv], *_fresh_form_indices(Xa, 2), *Xa.indices[nv:])
         if M.has_metric():
             _assert_tangent_space(self)
             R = M.riemann()
@@ -115,16 +118,15 @@ def _assert_tangent_space(X):
         raise NotImplementedError("the indices must be in the tangent space")
 
 
-def _with_new_indices(X, count):
-    """X's indices with `count` new form indices (labels X doesn't use), first among its forms."""
+def _fresh_form_indices(X, count):
+    """`count` new form indices in the tangent space, with labels X doesn't use."""
     M, used = X.manifold, X._index_labels()
-    new = []
+    fresh = []
     for _ in range(count):
         label = _new_label(M.tangent, M, used)
         used.append(label)
-        new.append(Index(label, M.tangent, "down", "form"))
-    nv = len(X._value_positions())          # X's forms start here
-    return (*X.indices[:nv], *new, *X.indices[nv:])
+        fresh.append(Index(label, M.tangent, "down", "form"))
+    return fresh
 
 
 def _d(X, pos):
