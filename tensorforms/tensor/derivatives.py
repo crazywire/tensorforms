@@ -7,9 +7,9 @@ derivative along a vector field (needs no metric). They are tensor methods: Tens
     twice        curvature = R           wedge_curvature  = R∧       (value indices)
 
 Γ and R always come from the manifold (no torsion: Γ is built from the metric).
-Corrections: + from the left on up indices, − from the right on down indices.
-nabla and curvature correct every index. The wedged ones correct only value indices:
-the form-index corrections cancel because Γ is S-symmetric.
+Γ and R act on each index: + from the left on up indices, − from the right on down indices.
+nabla and curvature act on every index. The wedged ones act only on value indices:
+the form-index terms cancel (Γ is S-symmetric; R by the first Bianchi identity).
 New form indices always go first among the form indices.
 Γ and R come from the metric, so ∇, ∇∧ and both curvatures need one (d, d∧ and lie don't).
 Results have no label (their indices carry the information); name one with X.label = ….
@@ -41,29 +41,29 @@ class Derivatives:
         return _wedge_new(self.alt().d(), p, 1)._new(label=None)
 
     def nabla(self):
-        """Covariant derivative: ∇X = dX + Γ's corrections."""
+        """Covariant derivative: ∇X = dX + Γ on each index."""
         _assert_tangent_space(self)
-        return self.d() + _corrections(self, self.manifold.levi_civita())
+        return self.d() + _on_each_index(self, self.manifold.levi_civita())
 
     def wedge_nabla(self):
-        """Wedge derivative: ∇∧X = d∧X + Γ's corrections on value indices."""
+        """Wedge derivative: ∇∧X = d∧X + Γ on each value index."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
         _assert_tangent_space(self)
-        Y = Xa.d() + _corrections(Xa, self.manifold.levi_civita(), values_only=True)
+        Y = Xa.d() + _on_each_index(Xa, self.manifold.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
-        """Curvature operator: ∇∧∇X = R's corrections. X is never differentiated."""
+        """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""
         _assert_tangent_space(self)
-        return _corrections(self, self.manifold.riemann())
+        return _on_each_index(self, self.manifold.riemann())
 
     def wedge_curvature(self):
-        """Wedge curvature: ∇∧∇∧X = R's corrections on value indices. X is never differentiated."""
+        """Wedge curvature: ∇∧∇∧X = R on each value index. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
         _assert_tangent_space(self)
-        return _wedge_new(_corrections(Xa, self.manifold.riemann(), values_only=True), p, 2)._new(label=None)
+        return _wedge_new(_on_each_index(Xa, self.manifold.riemann(), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -76,13 +76,13 @@ class Derivatives:
         _assert_tangent_space(v)
         _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
-        return self.d()(v) - _corrections(self, J)                  # − on up, + on down and form
+        return self.d()(v) - _on_each_index(self, J)                  # − on up, + on down and form
 
 
 # ---------------------------------------------------------------- helpers
 
-def _corrections(X, A, values_only=False):
-    """The sum of A's correction on each of X's indices: +A on an up index (A's ↓ summed, as in Av),
+def _on_each_index(X, A, values_only=False):
+    """A acting on each of X's indices, added up: +A on an up index (A's ↓ summed, as in Av),
     −A on a down or form index (A's ↑ summed, as in wA). A is a matrix, ↑ then ↓, with any form
     indices. The sum starts from zero, so with nothing to correct it is the zero of the right shape."""
     if len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down):
