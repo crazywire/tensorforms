@@ -47,7 +47,7 @@ class Derivatives:
             return self.d()
         _assert_tangent_space(self)
         G = M.levi_civita()
-        return self.d() + sum((1 if s.is_up else -1) * self.apply(G, i, _summed(s))    # + on up, − on down and form
+        return self.d() + sum((1 if s.is_up else -1) * self.apply(G, i, 1 if s.is_up else 0)    # + on up, − on down and form
                               for i, s in enumerate(self.indices))
 
     def wedge_nabla(self):
@@ -59,7 +59,7 @@ class Derivatives:
         if M.has_metric():
             _assert_tangent_space(self)
             G = M.levi_civita()
-            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(G, i, _summed(s))          # value indices only
+            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(G, i, 1 if s.is_up else 0)          # value indices only
                         for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 1)._new(label=None)
 
@@ -72,7 +72,7 @@ class Derivatives:
             return Y
         _assert_tangent_space(self)
         R = M.riemann()
-        return Y + sum((1 if s.is_up else -1) * self.apply(R, i, _summed(s)) for i, s in enumerate(self.indices))
+        return Y + sum((1 if s.is_up else -1) * self.apply(R, i, 1 if s.is_up else 0) for i, s in enumerate(self.indices))
 
     def wedge_curvature(self):
         """Wedge curvature: ∇∧∇∧X = R∧ on value indices. X is never differentiated."""
@@ -84,7 +84,7 @@ class Derivatives:
         if M.has_metric():
             _assert_tangent_space(self)
             R = M.riemann()
-            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(R, i, _summed(s)) for i, s in enumerate(Xa.indices) if not s.is_form)
+            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(R, i, 1 if s.is_up else 0) for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 2)._new(label=None)
 
     def lie(self, v):
@@ -100,17 +100,11 @@ class Derivatives:
                             f"got {getattr(v, 'declaration', lambda: v)()}")
         _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
-        return self.d()(v) + sum((-1 if s.is_up else 1) * self.apply(J, i, _summed(s))   # − on up, + on down and form
+        return self.d()(v) + sum((-1 if s.is_up else 1) * self.apply(J, i, 1 if s.is_up else 0)   # − on up, + on down and form
                                  for i, s in enumerate(self.indices))
 
 
 # ---------------------------------------------------------------- helpers
-
-def _summed(s):
-    """Which of Γ's, R's or J's value indices (↑ then ↓) is summed with X's index s: its ↓
-    (position 1) for an up index, as in Γv; its ↑ (position 0) for a down or form index, as in wΓ."""
-    return 1 if s.is_up else 0
-
 
 def _assert_tangent_space(X):
     """The derivatives correct tangent-space indices only (Γ and R act there)."""
