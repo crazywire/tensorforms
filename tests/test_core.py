@@ -327,13 +327,16 @@ def test_raise_lower_undo():
     Rl = R.lower("ρ")                                        # R_ρσμν: any value index
     assert Rl.index("ρ").variance == "down" and Rl.raise_("ρ").equals(R)
     assert Rl.alt("ρ", "σ").equals(Rl)                          # pair symmetry shows up
-    for bad in (lambda: S.one_form([1, 0]).raise_(),           # form indices are never raised
-                lambda: R.lower("μ")):
+    G = S.levi_civita()
+    for bad, message in ((lambda: S.one_form([1, 0]).raise_(), "raise_: μ must be a value index"),
+                         (lambda: R.lower("μ"), "lower: μ must be a value index"),
+                         (lambda: R.lower("σ"), "lower: σ↓ must be up"),
+                         (lambda: G.lower(), "lower: the index must be named for (ρ↑ σ↓ μ)")):   # only ρ could be, but name it
         try:
             bad()
-        except TypeError:
-            continue
-        raise AssertionError("expected a TypeError")
+            raise AssertionError("expected a refusal")
+        except tf.IndexMismatchError as e:
+            assert str(e) == message, str(e)
     F = v.lower().as_form().wedge_nabla()                       # bridge to a 1-form, then d∧
     assert all(s.is_form for s in F.indices)
     f = S.scalar(th ** 2)

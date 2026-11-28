@@ -62,7 +62,7 @@ S = Manifold([th, ph], label="S2", metric=[[r**2, 0], [0, r**2 * sp.sin(th)**2]]
 | `X.relabel_indices({"μ": "α"})` | new labels for the indices you name (by label or position); numbers and the tensor's label stay |
 | `X.alt()`, `X.sym()` | antisymmetric / symmetric part (default: form indices) |
 | `X.tr(a, b)` | pair two indices and sum |
-| `X.lower(index)`, `X.raise_(index)` | g or g⁻¹ on a value index; exact inverses |
+| `X.lower(index)`, `X.raise_(index)` | g or g⁻¹ on a value index; exact inverses; the index may be left out only for a vector or covector |
 | `X.as_form()`, `X.as_value()` | change the type: covector ↔ 1-form, same numbers |
 | `X.star()` | Hodge star: k form indices become n − k, same amount (uses the metric) |
 | `X.inverse()` | for a matrix at each point (exactly two value indices, nothing else): the matrix inverse; the indices swap places and flip arrows, g(μ↓ ν↓) → g⁻¹(ν↑ μ↑) |

@@ -433,26 +433,24 @@ class Tensor(Derivatives, Products):
 
     # ---------- raising and lowering (needs the manifold's metric) ----------
     def _flip(self, index, to, metric):
-        """Make one value index point `to` (up or down), multiplying by `metric` along it."""
+        """Make one value index point `to` (up or down), multiplying by `metric` along it.
+        The index may be left out only when the tensor has exactly one."""
         name = "lower" if to == "down" else "raise_"
-        if index is None:                                   # the only index that can be flipped
-            options = [k for k, s in enumerate(self.indices) if not s.is_form and s.variance != to]
-            if not options:
-                frm = "up" if to == "down" else "down"
-                raise IndexMismatchError(f"{name}: no {frm} value index in {self.declaration()}")
-            if len(options) > 1:
-                raise IndexMismatchError(f"{name}: say which index; candidates "
-                                         f"{[self._index_labels()[k] for k in options]}")
-            index = options[0]
+        if index is None:
+            if len(self.indices) != 1:
+                raise IndexMismatchError(f"{name}: the index must be named for {self.declaration()}")
+            index = 0
         i = self.position(index)
         s = self.indices[i]
-        if s.is_form or s.variance == to:
-            raise IndexMismatchError(f"{name}: can't make {s.label} {to}; it is a form index or already {to}")
+        if s.is_form:
+            raise IndexMismatchError(f"{name}: {s!r} must be a value index")
+        if s.variance == to:
+            raise IndexMismatchError(f"{name}: {s!r} must be {'up' if to == 'down' else 'down'}")
         return self.apply(metric, i, 1)._new(label=self.label)  # the metric on index i, in place
 
     def lower(self, index=None):
         """g on one up value index: ↑ → ↓. Same physics; raise_ undoes it exactly.
-        v.lower() for a vector; R.lower("ρ") for a named index."""
+        v.lower() for a vector; R.lower("ρ") for a tensor with more than one index."""
         return self._flip(index, "down", self.manifold.g)
 
     def raise_(self, index=None):
