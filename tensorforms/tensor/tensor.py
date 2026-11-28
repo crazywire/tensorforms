@@ -19,8 +19,7 @@ from .labels import index_label
 from .index import Index
 from .products import Products, _assert_same_manifold
 from .derivatives import Derivatives, _apply
-from ..errors import (IndexMismatchError, InvalidCoordinateError, MissingMetricError,
-                      NonInvertibleError)
+from ..errors import IndexMismatchError, InvalidCoordinateError, NonInvertibleError
 
 
 def _as_expr(x):
@@ -496,8 +495,6 @@ class Tensor(Derivatives, Products):
         Raise the form indices, fill them into the volume form ε in order, divide by k!.
         Value indices are carried along. Uses the metric and the coordinate order (orientation)."""
         M = self.manifold
-        if not M.has_metric():
-            raise MissingMetricError("star: needs a metric (for the volume form and raising)")
         forms = self._form_positions()
         k = len(forms)
         if k > M.dim:

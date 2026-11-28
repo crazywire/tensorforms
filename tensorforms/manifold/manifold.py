@@ -186,7 +186,7 @@ class Manifold:
     @property
     def g(self):
         if self._g is None:
-            raise MissingMetricError("metric: this manifold has none yet; make the manifold with metric=...")
+            raise MissingMetricError("the manifold must have a metric")
         return self._g._new(label=self._g.label)
 
     @property
