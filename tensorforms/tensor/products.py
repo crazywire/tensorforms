@@ -162,23 +162,24 @@ class Products:
         _assert_same_manifold(self, A)
         i, j = self.position(a), A.position(b)
         si, sj = self.indices[i], A.indices[j]
-        k = len(A._form_positions())                       # A is values then forms: values at 0 and 1
-        if len(A.indices) - k != 2:
+        nf = len(A._form_positions())                      # A is values then forms: values at 0 and 1
+        if len(A.indices) - nf != 2:
             raise IndexMismatchError(f"apply: A must have exactly two value indices, not {A.declaration()}")
         if j > 1:
             raise IndexMismatchError(f"apply: A's {sj!r} must be a value index")
         if not sj.pairs_with(si):
             raise IndexMismatchError(f"apply: A's {sj!r} must pair with {si!r}")
-        other = A.indices[1 - j]                           # A's other value index: it takes i's place
-        if si.is_form and other.is_up:
-            raise IndexMismatchError(f"apply: {si!r} is a form index, so A's {other!r} must be down")
+        k = 1 - j                                          # A's other value index: it takes i's place
+        sk = A.indices[k]
+        if si.is_form and sk.is_up:
+            raise IndexMismatchError(f"apply: {si!r} is a form index, so A's {sk!r} must be down")
         at = len(self._value_positions())                  # where X's form indices start
         data = np.tensordot(A.data, self.data, axes=([j], [i]))   # A's other, A's forms, then X's other indices
-        data = np.moveaxis(data, 0, k + i)                         # A's other into i's place
-        data = np.moveaxis(data, range(k), range(at, at + k))      # A's forms first among X's forms
+        data = np.moveaxis(data, 0, nf + i)                        # A's other into i's place
+        data = np.moveaxis(data, range(nf), range(at, at + nf))    # A's forms first among X's forms
         others = [t.label for m, t in enumerate(self.indices) if m != i]
-        label = si.label if other.space is si.space else _new_label(other.space, self.manifold, others)  # a new space: its own letters
-        rest = [Index(label, other.space, other.variance, si.type) if m == i else t for m, t in enumerate(self.indices)]
+        label = si.label if sk.space is si.space else _new_label(sk.space, self.manifold, others)  # a new space: its own letters
+        rest = [Index(label, sk.space, sk.variance, si.type) if m == i else t for m, t in enumerate(self.indices)]
         new = _rename_clashes(self.manifold, [t.label for t in rest], list(A.indices[2:]))
         return type(self)(self.manifold, data, rest[:at] + new + rest[at:], None, copy=False)
 
