@@ -122,10 +122,11 @@ class Manifold:
 
     # ---------- tensors ----------
     def tensor(self, *indices, data, label=None):
-        """A tensor with the given indices. data=0 gives the zero tensor of those indices."""
-        if isinstance(data, (int, sp.Integer)) and not isinstance(data, bool) and data == 0:
-            data = np.zeros(tuple(s.space.dim for s in indices), dtype=object)
         return Tensor(self, data, indices, label)
+
+    def zeros(self, *indices, label=None):
+        """The zero tensor with the given indices (like numpy's np.zeros)."""
+        return Tensor(self, np.zeros(tuple(s.space.dim for s in indices), dtype=object), indices, label, copy=False)
 
     def scalar(self, value, label=None):
         return Tensor(self, np.array(sp.sympify(value), dtype=object), [], label, copy=False)

@@ -1008,15 +1008,9 @@ def test_same_manifold():
             assert str(e) == "the tensors must be on the same manifold"
 
 
-def test_tensor_data_zero():
+def test_zeros():
     S = tf.Manifold.sphere()
     mu, nu = S.indices(2)
-    Z = S.tensor(mu.up, nu.down, data=0)                               # the zero tensor of these indices
+    Z = S.zeros(mu.up, nu.down)                                        # the zero tensor of these indices
     assert Z.declaration() == "(μ↑ ν↓)" and Z.data.shape == (2, 2) and Z.is_zero()
-    assert S.tensor(data=0).is_zero()                                  # a zero scalar
-    try:
-        S.tensor(mu.up, nu.down, data=1)                               # only 0 fills every component
-        raise AssertionError("expected a refusal")
-    except ValueError:
-        pass
-
+    assert S.zeros().is_zero() and S.zeros(label="Z").label == "Z"     # a zero scalar; a name
