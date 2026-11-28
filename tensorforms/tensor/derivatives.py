@@ -11,7 +11,7 @@ Corrections: + from the left on up indices, − from the right on down indices.
 nabla and curvature correct every index. The wedged ones correct only value indices:
 the form-index corrections cancel because Γ is S-symmetric.
 New form indices always go first among the form indices.
-On a manifold with no metric: nabla is d, wedge_nabla is d∧, and both curvatures are zero.
+Γ and R come from the metric, so ∇, ∇∧ and both curvatures need one (d, d∧ and lie don't).
 Results have no label (their indices carry the information); name one with X.label = ….
 """
 import math
@@ -42,34 +42,28 @@ class Derivatives:
 
     def nabla(self):
         """Covariant derivative: ∇X = dX + Γ's corrections."""
-        M = self.manifold
-        if not M.has_metric():
-            return self.d()
         _assert_tangent_space(self)
-        return self.d() + _corrections(self, M.levi_civita())
+        return self.d() + _corrections(self, self.manifold.levi_civita())
 
     def wedge_nabla(self):
         """Wedge derivative: ∇∧X = d∧X + Γ's corrections on value indices."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
-        Y = Xa.d()
-        M = self.manifold
-        if M.has_metric():
-            _assert_tangent_space(self)
-            Y = Y + _corrections(Xa, M.levi_civita(), values_only=True)
+        _assert_tangent_space(self)
+        Y = Xa.d() + _corrections(Xa, self.manifold.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R's corrections. X is never differentiated."""
         _assert_tangent_space(self)
-        return _corrections(self, _riemann(self.manifold))
+        return _corrections(self, self.manifold.riemann())
 
     def wedge_curvature(self):
         """Wedge curvature: ∇∧∇∧X = R's corrections on value indices. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
         _assert_tangent_space(self)
-        return _wedge_new(_corrections(Xa, _riemann(self.manifold), values_only=True), p, 2)._new(label=None)
+        return _wedge_new(_corrections(Xa, self.manifold.riemann(), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -103,14 +97,6 @@ def _corrections(X, A, values_only=False):
         else:
             Y = Y - X.apply(A, i, 0)
     return Y
-
-
-def _riemann(M):
-    """R, or zero in R's shape when the manifold has no metric (no connection, so no curvature)."""
-    if M.has_metric():
-        return M.riemann()
-    r, s, m, n = M.indices(4)
-    return M.zeros(r.up, s.down, m.form, n.form)
 
 
 def _assert_tangent_space(X):

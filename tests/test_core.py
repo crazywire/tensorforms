@@ -240,12 +240,13 @@ def test_bare_manifold_has_no_metric():
     th, ph = sp.symbols("theta phi")
     M = Manifold([th, ph])
     w = M.one_form([sp.cos(th), ph])
-    w.wedge_nabla()                                            # d∧ works with no metric
-    try:
-        M.g
-    except AttributeError:
-        return
-    raise AssertionError("expected no metric")
+    w.wedge_d(), w.lie(M.vector([1, 0]))                       # d∧ and lie need no metric
+    for needs_metric in (lambda: M.g, w.nabla, w.wedge_nabla, w.curvature, w.wedge_curvature):
+        try:
+            needs_metric()
+            raise AssertionError("expected no metric")
+        except tf.MissingMetricError:
+            pass
 
 
 def test_names():
