@@ -41,51 +41,35 @@ class Derivatives:
         return _wedge_new(self.alt().d(), p, 1)._new(label=None)
 
     def nabla(self):
-        """Covariant derivative: ∇X = dX + Γ on every index."""
+        """Covariant derivative: ∇X = dX + Γ's corrections."""
         M = self.manifold
         if not M.has_metric():
             return self.d()
         _assert_tangent_space(self)
-        G = M.levi_civita()
-        return self.d() + sum((1 if s.is_up else -1) * self.apply(G, i, 1 if s.is_up else 0)    # + on up, − on down and form
-                              for i, s in enumerate(self.indices))
+        return self.d() + _corrections(self, M.levi_civita())
 
     def wedge_nabla(self):
-        """Wedge derivative: ∇∧X = d∧X + Γ∧ on value indices."""
+        """Wedge derivative: ∇∧X = d∧X + Γ's corrections on value indices."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
         Y = Xa.d()
         M = self.manifold
         if M.has_metric():
             _assert_tangent_space(self)
-            G = M.levi_civita()
-            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(G, i, 1 if s.is_up else 0)          # value indices only
-                        for i, s in enumerate(Xa.indices) if not s.is_form)
+            Y = Y + _corrections(Xa, M.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
-        """Curvature operator: ∇∧∇X = R on every index. X is never differentiated."""
-        M = self.manifold
-        nv = len(self._value_positions())                 # R's two form indices go first among the forms
-        Y = M.zeros(*self.indices[:nv], *_fresh_form_indices(self, 2), *self.indices[nv:])
-        if not M.has_metric():
-            return Y
+        """Curvature operator: ∇∧∇X = R's corrections. X is never differentiated."""
         _assert_tangent_space(self)
-        R = M.riemann()
-        return Y + sum((1 if s.is_up else -1) * self.apply(R, i, 1 if s.is_up else 0) for i, s in enumerate(self.indices))
+        return _corrections(self, _riemann(self.manifold))
 
     def wedge_curvature(self):
-        """Wedge curvature: ∇∧∇∧X = R∧ on value indices. X is never differentiated."""
+        """Wedge curvature: ∇∧∇∧X = R's corrections on value indices. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        M = self.manifold
-        nv = len(Xa._value_positions())                   # R's two form indices go first among the forms
-        Y = M.zeros(*Xa.indices[:nv], *_fresh_form_indices(Xa, 2), *Xa.indices[nv:])
-        if M.has_metric():
-            _assert_tangent_space(self)
-            R = M.riemann()
-            Y = Y + sum((1 if s.is_up else -1) * Xa.apply(R, i, 1 if s.is_up else 0) for i, s in enumerate(Xa.indices) if not s.is_form)
-        return _wedge_new(Y, p, 2)._new(label=None)
+        _assert_tangent_space(self)
+        return _wedge_new(_corrections(Xa, _riemann(self.manifold), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -98,11 +82,36 @@ class Derivatives:
         _assert_tangent_space(v)
         _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
-        return self.d()(v) + sum((-1 if s.is_up else 1) * self.apply(J, i, 1 if s.is_up else 0)   # − on up, + on down and form
-                                 for i, s in enumerate(self.indices))
+        return self.d()(v) - _corrections(self, J)                  # − on up, + on down and form
 
 
 # ---------------------------------------------------------------- helpers
+
+def _corrections(X, A, values_only=False):
+    """The sum of A's correction on each of X's indices: +A on an up index (A's ↓ summed, as in Av),
+    −A on a down or form index (A's ↑ summed, as in wA). A is a matrix, ↑ then ↓, with any form
+    indices. The sum starts from zero, so with nothing to correct it is the zero of the right shape."""
+    if len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down):
+        raise IndexMismatchError(f"A's value indices must be ↑ then ↓, not {A.declaration()}")
+    nv = len(X._value_positions())                   # A's form indices go first among X's forms
+    Y = X.manifold.zeros(*X.indices[:nv], *_fresh_form_indices(X, len(A._form_positions())), *X.indices[nv:])
+    for i, s in enumerate(X.indices):
+        if values_only and s.is_form:
+            continue
+        if s.is_up:
+            Y = Y + X.apply(A, i, 1)
+        else:
+            Y = Y - X.apply(A, i, 0)
+    return Y
+
+
+def _riemann(M):
+    """R, or zero in R's shape when the manifold has no metric (no connection, so no curvature)."""
+    if M.has_metric():
+        return M.riemann()
+    r, s, m, n = M.indices(4)
+    return M.zeros(r.up, s.down, m.form, n.form)
+
 
 def _assert_tangent_space(X):
     """The derivatives correct tangent-space indices only (Γ and R act there)."""
