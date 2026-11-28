@@ -3,6 +3,7 @@ import os
 import sys
 
 import numpy as np
+from numpy.testing import assert_raises
 import sympy as sp
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -37,15 +38,6 @@ def _sphere_fields():
     th, ph = S.coords
     f1, f2 = sp.Function("v1")(th, ph), sp.Function("v2")(th, ph)
     return S, S.vector([f1, f2]), S.one_form([f1, f2])
-
-
-def refuses(make, error):
-    """make() must raise `error`."""
-    try:
-        make()
-    except error:
-        return
-    raise AssertionError(f"expected {error.__name__ if isinstance(error, type) else error}")
 
 
 # ------------------------------------------------ known geometries
@@ -112,7 +104,7 @@ def test_flrw_scale_factor():
     a1 = tf.Manifold.flrw(a=t ** 2).ricci_scalar()               # the preset's t
     a2 = tf.Manifold.flrw(a=lambda T: T ** 2).ricci_scalar()     # a function of t
     assert a1 != 0 and is_zero(a1.value - a2.value)               # two manifolds: compare the values
-    refuses(lambda: tf.Manifold.flrw(a=sp.Symbol("t") ** 2), ValueError)   # a different t
+    assert_raises(ValueError, lambda: tf.Manifold.flrw(a=sp.Symbol("t") ** 2))   # a different t
 
 
 def test_static_spherical_vacuum_gives_schwarzschild():
@@ -130,7 +122,7 @@ def test_static_spherical_vacuum_gives_schwarzschild():
     trial = 1 - 2 * m / r
     assert is_zero(Aeq.subs(A, trial).doit())                # A = 1 − 2m/r solves it
     assert is_zero(sp.simplify(Bsol.subs(A, trial).doit() - 1 / trial))   # and B = 1/A
-    refuses(lambda: tf.templates.static_spherical([t, th, r, ph]), ValueError)   # wrong order
+    assert_raises(ValueError, lambda: tf.templates.static_spherical([t, th, r, ph]))   # wrong order
 
 
 def test_volume_form():
@@ -157,7 +149,7 @@ def test_metric_checks():
     for bad in (lambda: Manifold([th, ph], metric=S.ginv),               # two up indices: that's g⁻¹
                 lambda: Manifold([th, ph], metric=[[1, 0], [0, 0]]),     # determinant 0
                 lambda: Manifold([th, ph], metric=[[1, 1], [0, 1]])):    # not symmetric
-        refuses(bad, (TypeError, ValueError))
+        assert_raises((TypeError, ValueError), bad)
     S2 = Manifold([th, ph], metric=S.g.simplify())              # a tensor with two down indices is fine
     assert is_zero(S2.gaussian_curvature() - 1)
 
@@ -168,7 +160,7 @@ def test_bare_manifold_has_no_metric():
     w = M.one_form([sp.cos(th), ph])
     w.wedge_d(), w.lie(M.vector([1, 0]))                       # d∧ and lie need no metric
     for needs_metric in (lambda: M.g, w.nabla, w.wedge_nabla, w.curvature, w.wedge_curvature):
-        refuses(needs_metric, tf.MissingMetricError)
+        assert_raises(tf.MissingMetricError, needs_metric)
 
 
 
@@ -235,7 +227,7 @@ def test_index_objects():
     for change in (lambda: setattr(Y.indices[0], "name", "α"),
                    lambda: setattr(Y.indices[0], "variance", "up"),
                    lambda: setattr(mu, "name", "x")):
-        refuses(change, AttributeError)                        # FrozenInstanceError is an AttributeError
+        assert_raises(AttributeError, change)                        # FrozenInstanceError is an AttributeError
     assert repr(S.g) == "g(μ↓ ν↓)"                             # the manifold's metric is untouched
     assert S.tensor(mu, data=[1, 0]).equals(S.tensor(mu.up, data=[1, 0]))   # default: up value
     assert repr(mu) == "μ↑" and repr(mu.down) == "μ↓" and repr(mu.form) == "μ"
@@ -249,7 +241,7 @@ def test_index_objects():
 def test_indices_are_read_only():
     S = tf.Manifold.sphere()
     G = S.levi_civita()
-    refuses(lambda: setattr(G, "indices", tuple(reversed(G.indices))), AttributeError)   # would put a form index first
+    assert_raises(AttributeError, lambda: setattr(G, "indices", tuple(reversed(G.indices))))   # would put a form index first
     assert G.declaration() == "(ρ↑ σ↓ μ)"
 
 
@@ -273,7 +265,7 @@ def test_copy_on_write():
     assert S.riemann().data[0, 0, 0, 0] == 0                   # the cached R is untouched
     for write in (lambda: X.data.__setitem__((0, 0), 1),       # only X[...] = v writes
                   lambda: X[0].__setitem__(0, 1)):
-        refuses(write, ValueError)
+        assert_raises(ValueError, write)
 
 
 def test_scalar_multiplication():
@@ -282,7 +274,7 @@ def test_scalar_multiplication():
     v, f = S.vector([1, 0]), S.scalar(sp.sin(th))
     assert (f * v).equals(v * sp.sin(th)) and (v * f).equals(sp.sin(th) * v)
     for bad in ([1, 2], "abc", S.covector([1, 0])):              # only numbers, expressions, scalars
-        refuses(lambda: v * bad, TypeError)
+        assert_raises(TypeError, lambda: v * bad)
 
 
 def test_division_is_exact():
@@ -291,7 +283,7 @@ def test_division_is_exact():
     assert (v / 2).data.tolist() == [sp.Rational(1, 2), sp.Rational(3, 2)]
     assert (v / 2).equals(v * sp.Rational(1, 2))
     for bad in (lambda: v / 0, lambda: v / v, lambda: 2 / v):
-        refuses(bad, (TypeError, ZeroDivisionError))
+        assert_raises((TypeError, ZeroDivisionError), bad)
 
 
 def test_adding_numbers():
@@ -303,7 +295,7 @@ def test_adding_numbers():
     assert sp.simplify((s + 1).data.item() - (s.data.item() + 1)) == 0
     assert sp.simplify((1 - s).data.item() - (1 - s.data.item())) == 0
     for bad in (lambda: v + 1, lambda: 1 + v, lambda: v - sp.Symbol("x")):   # a nonzero number only adds to a scalar
-        refuses(bad, TypeError)
+        assert_raises(TypeError, bad)
 
 
 def test_arithmetic_edges():
@@ -311,11 +303,11 @@ def test_arithmetic_edges():
     th = S.coords[0]
     assert (S.scalar(2) * S.scalar(th)).value == 2 * th                  # scalar × scalar
     hidden_zero = sp.sin(th)**2 + sp.cos(th)**2 - 1
-    refuses(lambda: S.g / hidden_zero, ZeroDivisionError)                  # sympy shows it is 0
+    assert_raises(ZeroDivisionError, lambda: S.g / hidden_zero)                  # sympy shows it is 0
     assert (S.g + hidden_zero).equals(S.g)                                # a 0 of any type
     assert S.g.matches(S.ricci()) and not S.g.matches(S.vector([1, 0]))   # labels don't matter
     assert not S.g.matches(S.g.as_form(1)) and not S.g.matches(3)
-    refuses(lambda: S.g + S.vector([1, 0]), TypeError)
+    assert_raises(TypeError, lambda: S.g + S.vector([1, 0]))
 
 
 def test_sympy_accepts_tensors():
@@ -327,7 +319,7 @@ def test_sympy_accepts_tensors():
     assert sp.sympify(v) == sp.Array([1, 2])                    # one axis per index
     for mixed in (th * s, th + s, th - s, sp.sin(th) * v, 2 / s, 0 / s):
         assert isinstance(mixed, tf.Tensor)                     # tensor arithmetic, whichever side
-    refuses(lambda: 2 / v, TypeError)                           # dividing by a tensor with indices
+    assert_raises(TypeError, lambda: 2 / v)                           # dividing by a tensor with indices
 
 
 def test_value_for_every_tensor():
@@ -358,7 +350,7 @@ def test_subs_and_at():
                 lambda: S.g.subs(sp.sin(th), 1),
                 lambda: S.g.at({th: sp.pi / 2}),                           # every coordinate needed
                 lambda: S.g.at({r: 1, th: 0, ph: 0})):                     # r is not a coordinate
-        refuses(bad, ValueError)
+        assert_raises(ValueError, bad)
     G = S.g.at({th: sp.pi / 2, "phi": 0})                                  # plain values, not a tensor
     assert isinstance(G, sp.Array) and G == sp.Array([[r**2, 0], [0, r**2]])
     assert sp.simplify(S.ricci_scalar().at({th: 1, ph: 0}) - 2 / r**2) == 0
@@ -373,21 +365,21 @@ def test_alt_sym_rules():
     assert X.alt().sym().is_zero()                            # Sym Alt = 0
     assert (X.alt() + X.sym()).equals(X)                      # two indices: X = Sym + Alt
     assert X.alt(a).equals(X) and X.alt(a) is not X           # one index: same numbers, a new tensor
-    refuses(lambda: X.alt(a, a), tf.IndexMismatchError)        # a repeated index
+    assert_raises(tf.IndexMismatchError, lambda: X.alt(a, a))        # a repeated index
 
 
 def test_swap_positions_must_exist():
     S = tf.Manifold.sphere()
     for X in (S.vector([1, 0]), S.covector([1, 0]), S.one_form([1, 0])):   # one index: no position 1
-        refuses(lambda: X.T, tf.IndexMismatchError)
-    refuses(lambda: S.g.S, tf.IndexMismatchError)                         # two indices: no position 2
+        assert_raises(tf.IndexMismatchError, lambda: X.T)
+    assert_raises(tf.IndexMismatchError, lambda: S.g.S)                         # two indices: no position 2
 
 
 def test_values_before_forms():
     S = tf.Manifold.sphere()
     G = S.levi_civita()                                   # Γ(ρ↑ σ↓ μ)
     for make in (lambda: G.S, lambda: G.swap(0, 2), lambda: G.reorder(2, 0, 1), lambda: S.g.as_form(0)):
-        refuses(make, tf.IndexMismatchError)
+        assert_raises(tf.IndexMismatchError, make)
     assert G.as_value().S.declaration() == "(ρ↑ μ↓ σ↓)"   # as values, any swap is fine
 
 
@@ -407,7 +399,7 @@ def test_raise_lower_undo():
                 lambda: R.lower("μ"),                          # a form index
                 lambda: R.lower("σ"),                          # already down
                 lambda: G.lower()):                            # more than one index: name it
-        refuses(bad, tf.IndexMismatchError)
+        assert_raises(tf.IndexMismatchError, bad)
     F = v.lower().as_form().wedge_nabla()                       # bridge to a 1-form, then d∧
     assert all(s.is_form for s in F.indices)
     f = S.scalar(th ** 2)
@@ -430,7 +422,7 @@ def test_inverse():
                 lambda: F.inverse(),                            # a form index: not linear, so refused
                 lambda: S.riemann().inverse(),
                 lambda: tf.Manifold(list(sp.symbols("x y", real=True)), metric=[[1, 1], [1, 1]])):  # singular metric
-        refuses(bad, (TypeError, ValueError))
+        assert_raises((TypeError, ValueError), bad)
 
 
 def test_det():
@@ -446,7 +438,7 @@ def test_det():
     w = S.one_form([1, 0]).wedge(S.one_form([0, 1]))                      # two form indices: fine
     assert w.det().value == 1
     for bad in (lambda: S.vector([1, 0]).det(), lambda: F.det()):          # one index, three indices
-        refuses(bad, tf.IndexMismatchError)
+        assert_raises(tf.IndexMismatchError, bad)
 
 
 def test_star_signs_and_curl():
@@ -462,8 +454,7 @@ def test_star_signs_and_curl():
     assert F.star().star().equals(-F)                                  # 4D Lorentzian 2-form: ⋆⋆ = −1
     S = tf.Manifold.sphere()
     a, b, c = S.indices(3)
-    refuses(lambda: S.tensor(a.form, b.form, c.form, data=[[[0] * 2] * 2] * 2).star(),   # 3 form indices in 2D
-            tf.IndexMismatchError)
+    assert_raises(tf.IndexMismatchError, lambda: S.tensor(a.form, b.form, c.form, data=[[[0] * 2] * 2] * 2).star())
 
 
 def test_star_divergence_matches_trace():
@@ -498,8 +489,8 @@ def test_at_contract_and_otimes():
     for bad in (lambda: v @ u,                          # column × column: mismatch
                 lambda: w @ w,                          # row × row: mismatch
                 lambda: alpha @ v):                     # form indices never pair with @
-        refuses(bad, TypeError)
-    refuses(lambda: v @ w, tf.IndexMismatchError)   # column × row: use otimes
+        assert_raises(TypeError, bad)
+    assert_raises(tf.IndexMismatchError, lambda: v @ w)   # column × row: use otimes
     T = v.otimes(u)                                             # v^μ u^ν: both indices kept
     assert [s.label for s in T.indices] == ["μ", "ν"] and T.data[0, 1] == 1
 
@@ -521,7 +512,7 @@ def test_type_errors():
     v, w = S.vector([1, 0]), S.covector([1, 0])
     for bad in (lambda: v + w,
                 lambda: S.g.contract(S.g, "μ", "μ")):        # down with down
-        refuses(bad, TypeError)
+        assert_raises(TypeError, bad)
 
 
 def test_wedge_single_factor_is_one_term():
@@ -552,7 +543,7 @@ def test_evaluate_on_vectors():
                 lambda: df(v, w),                                         # one form index, two vectors
                 lambda: df(),                                             # no vector
                 lambda: df({x: 1})):                                      # a point is .at(...)
-        refuses(bad, TypeError)
+        assert_raises(TypeError, bad)
 
 
 def test_apply():
@@ -574,20 +565,20 @@ def test_apply():
     assert pulled.declaration() == "(μ↓)" and is_zero(pulled[0] - 1)  # → du, in C's own letters
     for derivative in (C.map.nabla, C.map.wedge_nabla, C.map.curvature, C.map.wedge_curvature,
                        lambda: C.map.lie(C.vector([1]))):                 # C's map: an ambient index
-        refuses(derivative, NotImplementedError)
+        assert_raises(NotImplementedError, derivative)
     for bad in (lambda: v.apply(v, 0, 0),                              # not two value indices
                 lambda: v.apply(S.ginv, 0, 1),                         # g⁻¹'s index doesn't pair with μ↑
                 lambda: v.apply(G, 0, 0),                              # Γ's ρ↑ doesn't pair with μ↑
                 lambda: v.apply(G, 0, 2),                              # Γ's μ is a form index
                 lambda: S.one_form([1, 0]).apply(S.ginv, 0, 1)):       # a form index can't go up
-        refuses(bad, tf.IndexMismatchError)
+        assert_raises(tf.IndexMismatchError, bad)
 
 
 def test_products_need_a_tensor():
     v = tf.Manifold.sphere().vector([1, 0])
     for bad in (lambda: v @ 2, lambda: v.contract(2, 0, 0), lambda: v.otimes([1]),
                 lambda: v.wedge(2), lambda: v.odot(2), lambda: v.apply(2, 0, 0)):
-        refuses(bad, TypeError)
+        assert_raises(TypeError, bad)
 
 
 def test_same_manifold():
@@ -597,7 +588,7 @@ def test_same_manifold():
                 lambda: v.contract(T.covector([1, 0]), 0, 0), lambda: S.one_form([1, 0])(w),
                 lambda: T.scalar(2) * v, lambda: v / T.scalar(2), lambda: S.g.lie(w),
                 lambda: v.apply(T.g, 0, 1)):
-        refuses(bad, tf.ManifoldMismatchError)
+        assert_raises(tf.ManifoldMismatchError, bad)
 
 
 # ----------------------------------------------------- derivatives
@@ -692,7 +683,7 @@ def test_lie_derivative():
     assert T.lie(u).equals(S.tensor(*T.indices, data=data))
     N = tf.Manifold(list(sp.symbols("p q")))                               # no metric needed
     assert N.vector([N.coords[0], 0]).lie(N.vector([1, 0])).data.tolist() == [1, 0]
-    refuses(lambda: S.g.lie(S.covector([1, 0])), TypeError)              # v must be a vector
+    assert_raises(TypeError, lambda: S.g.lie(S.covector([1, 0])))              # v must be a vector
 
 
 def test_lie_keeps_index_order():
@@ -731,7 +722,7 @@ def test_submanifold():
              (lambda: C.pullback(B.scalar(1)), tf.IndexMismatchError),                       # wrong ambient
              (lambda: P.pullback(P.scalar(1)), TypeError)]                                   # P has no ambient
     for make, kind in cases:
-        refuses(make, kind)
+        assert_raises(kind, make)
 
 
 def test_change_of_coordinates():
@@ -746,11 +737,11 @@ def test_change_of_coordinates():
     assert is_zero((D.pullback(v).lower() @ D.pullback(v)).value - D.pullback(v.lower() @ v).value)   # length² kept
     u = sp.Symbol("u", real=True)
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
-    refuses(lambda: C.pullback(P.vector([1, 0])), tf.IndexMismatchError)   # smaller: up indices still refused
+    assert_raises(tf.IndexMismatchError, lambda: C.pullback(P.vector([1, 0])))   # smaller: up indices still refused
     a, b = sp.symbols("a b", real=True)
     B = Manifold([x, y])                                               # no metric, so the map isn't refused at creation
     flat = Manifold([a, b], ambient=B, map={x: a + b, y: a + b})       # E has determinant 0
-    refuses(lambda: flat.pullback(B.vector([1, 0])), tf.NonInvertibleError)
+    assert_raises(tf.NonInvertibleError, lambda: flat.pullback(B.vector([1, 0])))
 
 
 def test_integrate():
@@ -781,7 +772,7 @@ def test_integrate():
              (lambda: dx.wedge(dy).integrate({x: (0, 1), u: (0, 1)}), tf.InvalidCoordinateError),    # not a coordinate
              (lambda: dx.wedge(dy).integrate({x: (0, 1), y: 1}), TypeError)]                        # not a range
     for make, kind in cases:
-        refuses(make, kind)
+        assert_raises(kind, make)
     assert dx.wedge(dy).integrate({x: (0, 2), y: (0, 3)}) == 6
 
 
