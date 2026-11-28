@@ -7,7 +7,6 @@ Connection and curvature are computed when asked; Γ always comes from the metri
 
 import numpy as np
 import sympy as sp
-from sympy.matrices.exceptions import NonInvertibleMatrixError
 
 from ..tensor.index import Index
 from ..tensor.tensor import Tensor
@@ -17,7 +16,6 @@ from .metric import build_metric, inverse_metric
 from .space import Space
 from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
 from .volume import volume_form
-from ..symbolic.simplify import is_zero as _is_zero
 from ..errors import IndexMismatchError, InvalidCoordinateError, MissingMetricError, NonInvertibleError
 
 
@@ -167,20 +165,17 @@ class Manifold:
                 raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
         at = dict(zip(P.coords, self.map.data))
         data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
-        E = self.map.d().data                                 # the frame: E[a, i] = ∂x^a/∂u^i
+        Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
+        E = self.map.d().as_value()                            # the frame (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
         if any(s.is_up for s in X.indices):
-            try:                                              # E⁻¹[i, a] = ∂u^i/∂x^a
-                Einv = np.array(sp.Matrix(E.tolist()).inv(iszerofunc=_is_zero).tolist(), dtype=object)
-            except NonInvertibleMatrixError:
+            try:
+                Einv = E.inverse()                             # (μ↑ a↓): ∂u^μ/∂x^a
+            except NonInvertibleError:
                 raise NonInvertibleError("pullback: the map's frame E is not invertible (determinant 0), "
                                          "so up indices can't be carried") from None
-        for k, s in enumerate(X.indices):                     # each index, kept in its position
-            if s.is_up:
-                data = np.moveaxis(np.tensordot(data, Einv, axes=([k], [1])), -1, k)
-            else:
-                data = np.moveaxis(np.tensordot(data, E, axes=([k], [0])), -1, k)
-        indices = [Index(s.label, self.tangent, s.variance, s.type) for s in X.indices]
-        return Tensor(self, data, indices, copy=False)
+        for i, s in enumerate(X.indices):                      # each index in place: E on down and form, E⁻¹ on up
+            Y = Y.apply(Einv, i, 1) if s.is_up else Y.apply(E, i, 0)
+        return Y.relabel_indices({i: s.label for i, s in enumerate(X.indices)})   # each keeps its label
 
     # ---------- metric ----------
     @property
