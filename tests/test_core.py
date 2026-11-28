@@ -1066,3 +1066,14 @@ def test_on_each_index_needs_a_matrix_on_one_space():
         except tf.IndexMismatchError as e:
             assert "must be ↑ then ↓ in the same space" in str(e)
 
+
+def test_indices_are_read_only():
+    S = tf.Manifold.sphere()
+    G = S.levi_civita()
+    try:
+        G.indices = tuple(reversed(G.indices))                         # would put a form index first
+        raise AssertionError("expected a refusal")
+    except AttributeError as e:
+        assert str(e).startswith("a tensor's indices can't be changed")
+    assert G.declaration() == "(ρ↑ σ↓ μ)"
+
