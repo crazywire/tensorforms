@@ -7,6 +7,7 @@
     A.otimes(B)            tensor product: pairs nothing
     A.wedge(B)             A ∧ B = k!/(p! q!) · Alt(AB) over all form indices
     A.odot(B)              A ⊙ B = k!/(p! q!) · Sym(AB)
+    X.apply(A, a, b)       X's index a summed with A's index b; A's other index takes a's place
 
 Results put value indices first, then A's form indices, then B's.
 """
@@ -14,6 +15,7 @@ import math
 
 import numpy as np
 import sympy as sp
+from .index import Index
 from .labels import _new_label
 from ..errors import IndexMismatchError, ManifoldMismatchError
 
@@ -148,6 +150,38 @@ class Products:
                                          "to pair with a larger tensor, use contract")
             X = _contract(X, u, X._form_positions()[0], 0)
         return X
+
+    def apply(self, A, a, b):
+        """X.apply(A, a, b): A acting on X's index a, which stays in place. As in contract, a is this
+        tensor's index and b is A's. A has exactly two value indices (and any form indices); its value
+        index b is summed against index a, and A's other value index moves into a's place, renamed to
+        a's label (a new label if it is in another space), keeping a's type and taking its own arrow
+        and space. A's form indices go first among X's form indices. No sign: v.apply(g, "μ", 1) is
+        v lowered."""
+        _assert_tensor(A)
+        _assert_same_manifold(self, A)
+        i, j = self.position(a), A.position(b)
+        si, sj = self.indices[i], A.indices[j]
+        nf = len(A._form_positions())                      # A is values then forms: values at 0 and 1
+        if len(A.indices) - nf != 2:
+            raise IndexMismatchError(f"apply: A must have exactly two value indices, not {A.declaration()}")
+        if j > 1:
+            raise IndexMismatchError(f"apply: A's {sj!r} must be a value index")
+        if not sj.pairs_with(si):
+            raise IndexMismatchError(f"apply: A's {sj!r} must pair with {si!r}")
+        k = 1 - j                                          # A's other value index: it takes i's place
+        sk = A.indices[k]
+        if si.is_form and sk.is_up:
+            raise IndexMismatchError(f"apply: A's {sk!r} must be down to replace the form index {si!r}")
+        nv = len(self._value_positions())                  # X's number of value indices: its forms start here
+        data = np.tensordot(A.data, self.data, axes=([j], [i]))   # A's other, A's forms, then X's other indices
+        data = np.moveaxis(data, 0, nf + i)                        # A's other into i's place
+        data = np.moveaxis(data, range(nf), range(nv, nv + nf))    # A's forms right after X's values
+        others = [t.label for m, t in enumerate(self.indices) if m != i]
+        label = si.label if sk.space is si.space else _new_label(sk.space, self.manifold, others)  # a new space: its own letters
+        rest = [Index(label, sk.space, sk.variance, si.type) if m == i else t for m, t in enumerate(self.indices)]
+        new = _rename_clashes(self.manifold, [t.label for t in rest], list(A.indices[2:]))
+        return type(self)(self.manifold, data, rest[:nv] + new + rest[nv:], None, copy=False)
 
     def otimes(self, other):
         """Tensor product A ⊗ B: pair nothing, keep every index.

@@ -7,11 +7,11 @@ derivative along a vector field (needs no metric). They are tensor methods: Tens
     twice        curvature = R           wedge_curvature  = R∧       (value indices)
 
 Γ and R always come from the manifold (no torsion: Γ is built from the metric).
-Corrections: + from the left on up indices, − from the right on down indices.
-nabla and curvature correct every index. The wedged ones correct only value indices:
-the form-index corrections cancel because Γ is S-symmetric.
+Γ and R act on each index: + from the left on up indices, − from the right on down indices.
+nabla and curvature act on every index. The wedged ones act only on value indices:
+the form-index terms cancel (Γ is S-symmetric; R by the first Bianchi identity).
 New form indices always go first among the form indices.
-On a manifold with no metric: nabla is d, wedge_nabla is d∧, and both curvatures are zero.
+Γ and R come from the metric, so ∇, ∇∧ and both curvatures need one (d, d∧ and lie don't).
 Results have no label (their indices carry the information); name one with X.label = ….
 """
 import math
@@ -22,7 +22,7 @@ import sympy as sp
 from .index import Index
 from .labels import _new_label
 from ..errors import IndexMismatchError
-from .products import _assert_same_manifold
+from .products import _assert_same_manifold, _assert_tensor
 
 
 # ---------------------------------------------------------------- the derivatives
@@ -31,115 +31,89 @@ class Derivatives:
 
     def d(self):
         """Plain d: one new form index, first among the form indices. Needs only the coordinates."""
-        pos, indices = _with_new_indices(self, 1)
-        return type(self)(self.manifold, _d(self, pos), indices, None, copy=False)
+        nv = len(self._value_positions())                 # d's index goes first among the forms
+        indices = (*self.indices[:nv], *_fresh_form_indices(self, 1), *self.indices[nv:])
+        return type(self)(self.manifold, _d(self, nv), indices, None, copy=False)
 
     def wedge_d(self):
         """Wedge d: d∧X. Antisymmetrize X's form indices, take d, then (p+1)·Alt. No Γ."""
         p = len(self._form_positions())
-        Xa = self.alt()
-        pos, indices = _with_new_indices(Xa, 1)
-        Y = _wedge_new(type(self)(self.manifold, _d(Xa, pos), indices, copy=False), p, 1)
-        return Y._new(label=None)
+        return _wedge_new(self.alt().d(), p, 1)._new(label=None)
 
     def nabla(self):
-        """Covariant derivative: ∇X = dX + Γ on every index."""
-        pos, indices = _with_new_indices(self, 1)
-        data = _d(self, pos)
-        G, _ = _geometry(self)
-        if G is not None:
-            data = data + sum((1 if s.is_up else -1) * _apply(self, i, G)    # + on up, − on down and form
-                              for i, s in enumerate(self.indices))
-        return type(self)(self.manifold, data, indices, None, copy=False)
+        """Covariant derivative: ∇X = dX + Γ on each index."""
+        _assert_tangent_space(self)
+        return self.d() + _on_each_index(self, self.manifold.levi_civita())
 
     def wedge_nabla(self):
-        """Wedge derivative: ∇∧X = d∧X + Γ∧ on value indices."""
+        """Wedge derivative: ∇∧X = d∧X + Γ on each value index."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
-        pos, indices = _with_new_indices(Xa, 1)
-        data = _d(Xa, pos)
-        G, _ = _geometry(self)
-        if G is not None:
-            data = data + sum((1 if s.is_up else -1) * _apply(Xa, i, G)      # value indices only
-                              for i, s in enumerate(Xa.indices) if not s.is_form)
-        Y = _wedge_new(type(self)(self.manifold, data, indices, copy=False), p, 1)
-        return Y._new(label=None)
+        _assert_tangent_space(self)
+        Y = Xa.d() + _on_each_index(Xa, self.manifold.levi_civita(), values_only=True)
+        return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
-        """Curvature operator: ∇∧∇X = R on every index. X is never differentiated."""
-        pos, indices = _with_new_indices(self, 2)
-        _, R = _geometry(self)
-        if R is None:
-            data = np.zeros(tuple(s.space.dim for s in indices), dtype=object)
-        else:
-            R = R()
-            data = sum(((1 if s.is_up else -1) * _apply(self, i, R) for i, s in enumerate(self.indices)),
-                       np.zeros(tuple(s.space.dim for s in indices), dtype=object))
-        return type(self)(self.manifold, data, indices, None, copy=False)
+        """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""
+        _assert_tangent_space(self)
+        return _on_each_index(self, self.manifold.riemann())
 
     def wedge_curvature(self):
-        """Wedge curvature: ∇∧∇∧X = R∧ on value indices. X is never differentiated."""
+        """Wedge curvature: ∇∧∇∧X = R on each value index. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        pos, indices = _with_new_indices(Xa, 2)
-        _, R = _geometry(self)
-        if R is None:
-            data = np.zeros(tuple(s.space.dim for s in indices), dtype=object)
-        else:
-            R = R()
-            data = sum(((1 if s.is_up else -1) * _apply(Xa, i, R) for i, s in enumerate(Xa.indices) if not s.is_form),
-                       np.zeros(tuple(s.space.dim for s in indices), dtype=object))
-        Y = _wedge_new(type(self)(self.manifold, data, indices, copy=False), p, 2)
-        return Y._new(label=None)
+        _assert_tangent_space(self)
+        return _wedge_new(_on_each_index(Xa, self.manifold.riemann(), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
             L_v X = dX(v) − J on each up index + J on each down or form index,  J = (dv).as_value()
-        dX(v) evaluates d's new form index on v."""
-        M = self.manifold
-        if isinstance(v, type(self)):
-            _assert_same_manifold(self, v)
-        if (not isinstance(v, type(self)) or len(v.indices) != 1
-                or not v.indices[0].is_up or v.indices[0].is_form or v.indices[0].space is not M.tangent):
-            raise IndexMismatchError("lie: v must be a vector field (one up value index); "
-                            f"got {getattr(v, 'declaration', lambda: v)()}")
-        # dX(v): d's new form index (first among the form indices) evaluated on v; the order is kept
-        data = np.tensordot(v.data, self.d().data, axes=([0], [_insert_position(self)]))
+        dX(v) evaluates d's new form index (first among the form indices) on v."""
+        _assert_tensor(v)
+        _assert_same_manifold(self, v)
+        if len(v.indices) != 1 or not v.indices[0].is_up or v.indices[0].is_form:
+            raise IndexMismatchError(f"lie: v must be a vector, not {v.declaration()}")
+        _assert_tangent_space(v)
+        _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
-        data = data + sum((-1 if s.is_up else 1) * _apply(self, i, J)   # − on up, + on down and form
-                          for i, s in enumerate(self.indices))
-        return type(self)(M, data, self.indices, None, copy=False)
+        return self.d()(v) - _on_each_index(self, J)                  # − on up, + on down and form
 
 
 # ---------------------------------------------------------------- helpers
 
-def _insert_position(X):
-    """Where new form indices go: first among the form indices."""
-    return next((i for i, s in enumerate(X.indices) if s.is_form), len(X.indices))
+def _on_each_index(X, A, values_only=False):
+    """A acting on each of X's indices, added up: +A on an up index (A's ↓ summed, as in Av),
+    −A on a down or form index (A's ↑ summed, as in wA). A is a matrix, ↑ then ↓, with any form
+    indices. The sum starts from zero, so with nothing to correct it is the zero of the right shape."""
+    if len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down):
+        raise IndexMismatchError(f"A's value indices must be ↑ then ↓, not {A.declaration()}")
+    nv = len(X._value_positions())                   # A's form indices go first among X's forms
+    Y = X.manifold.zeros(*X.indices[:nv], *_fresh_form_indices(X, len(A._form_positions())), *X.indices[nv:])
+    for i, s in enumerate(X.indices):
+        if values_only and s.is_form:
+            continue
+        if s.is_up:
+            Y = Y + X.apply(A, i, 1)
+        else:
+            Y = Y - X.apply(A, i, 0)
+    return Y
 
 
-def _geometry(X):
-    """The manifold's Γ and R as tensors (R computed only when asked), or (None, None) with no metric."""
-    M = X.manifold
-    if not M.has_metric():
-        return None, None
-    return M.levi_civita(), M.riemann
+def _assert_tangent_space(X):
+    """The derivatives correct tangent-space indices only (Γ and R act there)."""
+    if any(s.space is not X.manifold.tangent for s in X.indices):
+        raise NotImplementedError("the indices must be in the tangent space")
 
 
-def _new_form_indices(X, count):
-    """`count` fresh form indices, with names unused by X."""
+def _fresh_form_indices(X, count):
+    """`count` new form indices in the tangent space, with labels X doesn't use."""
     M, used = X.manifold, X._index_labels()
-    indices = []
+    fresh = []
     for _ in range(count):
-        name = _new_label(M.tangent, M, used)
-        used.append(name)
-        indices.append(Index(name, M.tangent, "down", "form"))
-    return indices
-
-
-def _with_new_indices(X, count):
-    pos = _insert_position(X)
-    return pos, (*X.indices[:pos], *_new_form_indices(X, count), *X.indices[pos:])
+        label = _new_label(M.tangent, M, used)
+        used.append(label)
+        fresh.append(Index(label, M.tangent, "down", "form"))
+    return fresh
 
 
 def _d(X, pos):
@@ -147,33 +121,6 @@ def _d(X, pos):
     D = np.stack([np.vectorize(lambda e, xi=xi: sp.diff(e, xi), otypes=[object])(X.data)
                   for xi in X.manifold.coords], axis=-1)
     return np.moveaxis(D, -1, pos)
-
-
-def _apply(X, i, A):
-    """The numbers of A applied to X's index i, in X's layout. A has exactly two value indices
-    (and any form indices). The one of A's value indices that pairs with X's index i is summed
-    against it (A's second if both could); the other takes index i's place. A's form indices are
-    added first among X's form indices, where d puts new ones. Used by raise_/lower (g, g⁻¹),
-    the Lie derivative (J) and the covariant and curvature derivatives (Γ, R)."""
-    s = X.indices[i]
-    vals, forms = A._value_positions(), A._form_positions()
-    if len(vals) != 2:
-        raise IndexMismatchError(f"apply: needs exactly two value indices; got {A.declaration()}")
-    if s.space is not X.manifold.tangent:
-        raise NotImplementedError(f"apply: index {s.label} is not in {X.manifold.tangent.label}; only tangent-space indices are supported")
-    first, second = vals
-    eat, put = (second, first) if A.index(second).pairs_with(s) else (first, second)
-    if not A.index(eat).pairs_with(s):
-        raise IndexMismatchError(f"apply: {A.declaration()} has no index that pairs with {s.label}")
-    data = np.tensordot(A.data, X.data, axes=([eat], [i]))      # [A's put and forms, in A's order; X's others]
-    a_rest = [m for m in range(len(A.indices)) if m != eat]
-    put_axis = a_rest.index(put)
-    form_axes = [a_rest.index(f) for f in forms]
-    n, k = len(X.indices), len(forms)
-    x_axis = {m: k + 1 + pos for pos, m in enumerate(m for m in range(n) if m != i)}
-    source = [put_axis if m == i else x_axis[m] for m in range(n)]
-    pos = _insert_position(X)
-    return np.transpose(data, source[:pos] + form_axes + source[pos:])
 
 
 def _wedge_new(Y, p, new):
