@@ -31,8 +31,8 @@ class Derivatives:
 
     def d(self):
         """Plain d: one new form index, first among the form indices. Needs only the coordinates."""
-        pos, indices = _with_new_indices(self, 1)
-        return type(self)(self.manifold, _d(self, pos), indices, None, copy=False)
+        nv = len(self._value_positions())                 # d's axis goes first among the forms
+        return type(self)(self.manifold, _d(self, nv), _with_new_indices(self, 1), None, copy=False)
 
     def wedge_d(self):
         """Wedge d: d∧X. Antisymmetrize X's form indices, take d, then (p+1)·Alt. No Γ."""
@@ -64,8 +64,8 @@ class Derivatives:
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on every index. X is never differentiated."""
-        Y = _zero_with_new_indices(self, 2)
         M = self.manifold
+        Y = M.zeros(*_with_new_indices(self, 2))
         if not M.has_metric():
             return Y
         _assert_tangent_space(self)
@@ -76,8 +76,8 @@ class Derivatives:
         """Wedge curvature: ∇∧∇∧X = R∧ on value indices. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        Y = _zero_with_new_indices(Xa, 2)
         M = self.manifold
+        Y = M.zeros(*_with_new_indices(Xa, 2))
         if M.has_metric():
             _assert_tangent_space(self)
             R = M.riemann()
@@ -103,17 +103,6 @@ class Derivatives:
 
 # ---------------------------------------------------------------- helpers
 
-def _new_form_indices(X, count):
-    """`count` fresh form indices, with names unused by X."""
-    M, used = X.manifold, X._index_labels()
-    indices = []
-    for _ in range(count):
-        name = _new_label(M.tangent, M, used)
-        used.append(name)
-        indices.append(Index(name, M.tangent, "down", "form"))
-    return indices
-
-
 def _summed(s):
     """Which of Γ's, R's or J's value indices (↑ then ↓) is summed with X's index s: its ↓
     (position 1) for an up index, as in Γv; its ↑ (position 0) for a down or form index, as in wΓ."""
@@ -126,15 +115,16 @@ def _assert_tangent_space(X):
         raise NotImplementedError("the indices must be in the tangent space")
 
 
-def _zero_with_new_indices(X, count):
-    """The zero tensor with X's indices and `count` new form indices (the curvatures start here)."""
-    pos, indices = _with_new_indices(X, count)
-    return type(X)(X.manifold, np.zeros(tuple(s.space.dim for s in indices), dtype=object), indices, None, copy=False)
-
-
 def _with_new_indices(X, count):
-    nv = len(X._value_positions())          # X's forms start here: new form indices go first among them
-    return nv, (*X.indices[:nv], *_new_form_indices(X, count), *X.indices[nv:])
+    """X's indices with `count` new form indices (labels X doesn't use), first among its forms."""
+    M, used = X.manifold, X._index_labels()
+    new = []
+    for _ in range(count):
+        label = _new_label(M.tangent, M, used)
+        used.append(label)
+        new.append(Index(label, M.tangent, "down", "form"))
+    nv = len(X._value_positions())          # X's forms start here
+    return (*X.indices[:nv], *new, *X.indices[nv:])
 
 
 def _d(X, pos):
