@@ -19,6 +19,9 @@ Value indices always come first, then form indices. A tensor with a form index b
 index is refused, and so is a swap that would make one; `as_value()` turns form indices into
 values first.
 
+Tensors from different manifolds never mix: every operation on two tensors refuses them, even
+when the manifolds look the same.
+
 Labels are only for display and for pointing at an index; everything is computed by position.
 The package hands out Greek labels (μ ν λ κ ρ σ …); `"mu"` works for μ, and an index can also be
 given by number (0, 1, …).
@@ -69,8 +72,7 @@ S = Manifold([th, ph], label="S2", metric=[[r**2, 0], [0, r**2 * sp.sin(th)**2]]
 only reorder: each index keeps its arrow and type. They are properties (no brackets) and chain:
 `X.U.S` is X^US.
 
-They never turn ↑ into ↓: making a column a row is `lower()`, which uses the metric, so a vector
-has no T. Matrix identities that rely on that, such as (AB)ᵀ = BᵀAᵀ, don't carry over.
+They never turn ↑ into ↓: that is `lower()`, which uses the metric, so a vector has no T.
 
 | swap | short for | code |
 |---|---|---|

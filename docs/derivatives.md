@@ -20,7 +20,7 @@ Each returns a new tensor with no label. Conventions:
   summed, as in wΓ), each term `X.apply(Γ, a, b)`. ∇∧ corrects value indices only.
 * d∧ multiplies by p + 1 after antisymmetrizing, and ∇∧∇∧ by C(p+2; 2, p), where p is the number
   of form indices of X.
-* The curvature derivatives multiply by R; they don't differentiate X.
+* The curvature derivatives act with R on each index; they don't differentiate X.
 
 ### The Lie derivative
 

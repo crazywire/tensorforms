@@ -26,7 +26,7 @@ A manifold M is made from coordinates and, optionally, a metric: `Manifold(coord
 | g | `M.g` | metric (μ↓ ν↓) |
 | Γ = ½ g⁻¹(dg + dg^S − dg^ST) | `M.levi_civita()` | Levi-Civita connection (ρ↑ σ↓ μ) |
 | R = d∧Γ + Γ∧Γ | `M.riemann()` | Riemann curvature (ρ↑ σ↓ μ ν) |
-| Ric = tr(R^S) | `M.ricci()` | Ricci tensor (μ↓ ν↓) |
+| Ric = R with ρ and μ paired | `M.ricci()` | Ricci tensor (μ↓ ν↓) |
 | R_s = tr(g⁻¹ Ric) | `M.ricci_scalar()` | Ricci scalar |
 | G = Ric − ½ R_s g | `M.einstein()` | Einstein tensor (μ↓ ν↓) |
 | ε = √\|det g\| dx¹ ∧ … ∧ dxⁿ | `M.volume_form()` | volume form (μ ν …): length, area, volume, … |
@@ -47,6 +47,7 @@ Metric templates with unknown functions, for solving, are in `tf.templates`.
 |---|---|---|
 | AB | `A @ B` | product: A's column with B's row |
 | | `A.contract(B, a, b)` | pair the indices you name |
+| | `X.apply(A, a, b)` | A acting on X's index a, which stays in place |
 | X(u, w) | `X(u, w)` | evaluate X's form indices on vectors, in order |
 | A ⊗ B | `A.otimes(B)` | tensor product |
 | A∧B, A⊙B | `A.wedge(B)`, `A.odot(B)` | wedge and symmetric products |
@@ -123,7 +124,7 @@ Schwarzschild's curvature takes about 0.3 s, Kerr's about 30 s.
 
 ## Not yet included
 
-Connections with torsion, embeddings, several spaces in one tensor.
+Connections with torsion.
 
 ## Licence
 

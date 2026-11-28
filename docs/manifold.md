@@ -10,7 +10,7 @@ th, ph = sp.symbols("theta phi", real=True)
 M = Manifold([th, ph], label="S2")
 ```
 
-`Manifold(coords, label=None, metric=None)`: a manifold with these coordinates (sympy symbols). The label is only a name for printing.
+`Manifold(coords, label=None, metric=None, ambient=None, map=None)`: a manifold with these coordinates (sympy symbols). The label is only a name for printing; `ambient` and `map` make a [submanifold](#submanifolds).
 Tensors, d, d∧ and the Lie derivative work without a metric.
 
 ## Making tensors
@@ -56,7 +56,7 @@ Computed from g (Levi-Civita, no torsion):
 | g | `M.g` | metric (μ↓ ν↓) |
 | Γ = ½ g⁻¹(dg + dg^S − dg^ST) | `M.levi_civita()` | Levi-Civita connection (ρ↑ σ↓ μ) |
 | R = d∧Γ + Γ∧Γ | `M.riemann()` | Riemann curvature (ρ↑ σ↓ μ ν) |
-| Ric = tr(R^S) | `M.ricci()` | Ricci tensor (μ↓ ν↓) |
+| Ric = R with ρ and μ paired | `M.ricci()` | Ricci tensor (μ↓ ν↓) |
 | R_s = tr(g⁻¹ Ric) | `M.ricci_scalar()` | Ricci scalar |
 | G = Ric − ½ R_s g | `M.einstein()` | Einstein tensor (μ↓ ν↓) |
 | ε = √\|det g\| dx¹ ∧ … ∧ dxⁿ | `M.volume_form()` | volume form (μ ν …): length, area, volume, … |
