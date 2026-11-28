@@ -172,7 +172,7 @@ class Products:
         k = 1 - j                                          # A's other value index: it takes i's place
         sk = A.indices[k]
         if si.is_form and sk.is_up:
-            raise IndexMismatchError(f"apply: {si!r} is a form index, so A's {sk!r} must be down")
+            raise IndexMismatchError(f"apply: A's {sk!r} must be down to replace the form index {si!r}")
         at = len(self._value_positions())                  # where X's form indices start
         data = np.tensordot(A.data, self.data, axes=([j], [i]))   # A's other, A's forms, then X's other indices
         data = np.moveaxis(data, 0, nf + i)                        # A's other into i's place
