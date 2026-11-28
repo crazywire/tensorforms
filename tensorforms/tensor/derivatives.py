@@ -22,7 +22,7 @@ import sympy as sp
 from .index import Index
 from .labels import _new_label
 from ..errors import IndexMismatchError
-from .products import _assert_same_manifold
+from .products import _assert_same_manifold, _assert_tensor
 
 
 # ---------------------------------------------------------------- the derivatives
@@ -91,13 +91,11 @@ class Derivatives:
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
             L_v X = dX(v) − J on each up index + J on each down or form index,  J = (dv).as_value()
         dX(v) evaluates d's new form index (first among the form indices) on v."""
-        M = self.manifold
-        if isinstance(v, type(self)):
-            _assert_same_manifold(self, v)
-        if (not isinstance(v, type(self)) or len(v.indices) != 1
-                or not v.indices[0].is_up or v.indices[0].is_form or v.indices[0].space is not M.tangent):
-            raise IndexMismatchError("lie: v must be a vector field (one up value index); "
-                            f"got {getattr(v, 'declaration', lambda: v)()}")
+        _assert_tensor(v)
+        _assert_same_manifold(self, v)
+        if len(v.indices) != 1 or not v.indices[0].is_up or v.indices[0].is_form:
+            raise IndexMismatchError(f"lie: v must be a vector, not {v.declaration()}")
+        _assert_tangent_space(v)
         _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
         return self.d()(v) + sum((-1 if s.is_up else 1) * self.apply(J, i, 1 if s.is_up else 0)   # − on up, + on down and form
