@@ -19,7 +19,7 @@ Tensors, d, d∧ and the Lie derivative work without a metric.
 |---|---|
 | `M.indices(n, names=None)` | a list of n indices: μ, ν, λ, … (or the names you give) |
 | `M.index(name=None)` | one index |
-| `M.tensor(*indices, data=…, label=None)` | a tensor with the given indices |
+| `M.tensor(*indices, data=…, label=None)` | a tensor with the given indices; `data=0` gives the zero tensor of those indices |
 | `M.scalar(value, label=None)` | no indices |
 | `M.vector(data, index=None, label=None)` | (μ↑) |
 | `M.covector(data, index=None, label=None)` | (μ↓), a row |
