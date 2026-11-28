@@ -41,10 +41,11 @@ class Derivatives:
 
     def nabla(self):
         """Covariant derivative: ∇X = dX + Γ on every index."""
-        G, _ = _geometry(self)
-        if G is None:
+        M = self.manifold
+        if not M.has_metric():
             return self.d()
         _assert_tangent_space(self)
+        G = M.levi_civita()
         return self.d() + sum((1 if s.is_up else -1) * self.apply(G, i, _summed(s))    # + on up, − on down and form
                               for i, s in enumerate(self.indices))
 
@@ -53,9 +54,10 @@ class Derivatives:
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
         Y = Xa.d()
-        G, _ = _geometry(self)
-        if G is not None:
+        M = self.manifold
+        if M.has_metric():
             _assert_tangent_space(self)
+            G = M.levi_civita()
             Y = Y + sum((1 if s.is_up else -1) * Xa.apply(G, i, _summed(s))          # value indices only
                         for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 1)._new(label=None)
@@ -63,11 +65,11 @@ class Derivatives:
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on every index. X is never differentiated."""
         Y = _zero_with_new_indices(self, 2)
-        _, R = _geometry(self)
-        if R is None:
+        M = self.manifold
+        if not M.has_metric():
             return Y
         _assert_tangent_space(self)
-        R = R()
+        R = M.riemann()
         return Y + sum((1 if s.is_up else -1) * self.apply(R, i, _summed(s)) for i, s in enumerate(self.indices))
 
     def wedge_curvature(self):
@@ -75,10 +77,10 @@ class Derivatives:
         p = len(self._form_positions())
         Xa = self.alt()
         Y = _zero_with_new_indices(Xa, 2)
-        _, R = _geometry(self)
-        if R is not None:
+        M = self.manifold
+        if M.has_metric():
             _assert_tangent_space(self)
-            R = R()
+            R = M.riemann()
             Y = Y + sum((1 if s.is_up else -1) * Xa.apply(R, i, _summed(s)) for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 2)._new(label=None)
 
@@ -104,14 +106,6 @@ class Derivatives:
 def _insert_position(X):
     """Where new form indices go: first among the form indices."""
     return next((i for i, s in enumerate(X.indices) if s.is_form), len(X.indices))
-
-
-def _geometry(X):
-    """The manifold's Γ and R as tensors (R computed only when asked), or (None, None) with no metric."""
-    M = X.manifold
-    if not M.has_metric():
-        return None, None
-    return M.levi_civita(), M.riemann
 
 
 def _new_form_indices(X, count):
