@@ -1073,7 +1073,7 @@ def test_indices_are_read_only():
     try:
         G.indices = tuple(reversed(G.indices))                         # would put a form index first
         raise AssertionError("expected a refusal")
-    except AttributeError as e:
-        assert str(e).startswith("a tensor's indices can't be changed")
+    except AttributeError:
+        pass
     assert G.declaration() == "(ρ↑ σ↓ μ)"
 

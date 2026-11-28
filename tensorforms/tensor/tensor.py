@@ -149,11 +149,6 @@ class Tensor(Derivatives, Products):
         so they can't be changed afterwards (relabel_indices, swaps and as_form give new tensors)."""
         return self._indices
 
-    @indices.setter
-    def indices(self, value):
-        raise AttributeError("a tensor's indices can't be changed; relabel_indices, swaps and as_form "
-                             "give a new tensor")
-
     @property
     def data(self):
         """The components: a read-only view (no copy). Change numbers with X[...] = v."""
