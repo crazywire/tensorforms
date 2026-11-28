@@ -1052,3 +1052,17 @@ def test_zeros():
     Z = S.zeros(mu.up, nu.down)                                        # the zero tensor of these indices
     assert Z.declaration() == "(μ↑ ν↓)" and Z.data.shape == (2, 2) and Z.is_zero()
     assert S.zeros().is_zero() and S.zeros(label="Z").label == "Z"     # a zero scalar; a name
+
+
+def test_on_each_index_needs_a_matrix_on_one_space():
+    from tensorforms.tensor.derivatives import _on_each_index      # internal
+    x, y, u = sp.symbols("x y u", real=True)
+    P = Manifold([x, y], metric=sp.eye(2))
+    C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
+    for A in (C.map.d().as_value(), C.g):                            # E: two spaces; g: ↓ ↓
+        try:
+            _on_each_index(C.vector([1]), A)
+            raise AssertionError("expected a refusal")
+        except tf.IndexMismatchError as e:
+            assert "must be ↑ then ↓ in the same space" in str(e)
+
