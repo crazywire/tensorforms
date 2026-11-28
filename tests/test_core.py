@@ -1001,6 +1001,13 @@ def test_apply():
     wa = C.tensor(a.down, data=[-sp.sin(u), sp.cos(u)])                # −y dx + x dy along C, as (a↓)
     pulled = wa.apply(E, 0, 0)
     assert pulled.declaration() == "(μ↓)" and is_zero(pulled[0] - 1)  # → du, in C's own letters
+    for derivative in (C.map.nabla, C.map.wedge_nabla, C.map.curvature, C.map.wedge_curvature,
+                       lambda: C.map.lie(C.vector([1]))):
+        try:
+            derivative()                                               # C's map: an ambient index
+            raise AssertionError("expected a refusal")
+        except NotImplementedError as e:
+            assert str(e) == "the indices must be in the tangent space"
     for bad in (lambda: v.apply(v, 0, 0),                              # not two value indices
                 lambda: v.apply(S.ginv, 0, 1),                         # g⁻¹'s index doesn't pair with μ↑
                 lambda: v.apply(G, 0, 0),                              # Γ's ρ↑ doesn't pair with μ↑
