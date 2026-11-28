@@ -1044,3 +1044,10 @@ def test_same_manifold():
         except tf.ManifoldMismatchError as e:
             assert str(e) == "the tensors must be on the same manifold"
 
+
+def test_zeros():
+    S = tf.Manifold.sphere()
+    mu, nu = S.indices(2)
+    Z = S.zeros(mu.up, nu.down)                                        # the zero tensor of these indices
+    assert Z.declaration() == "(μ↑ ν↓)" and Z.data.shape == (2, 2) and Z.is_zero()
+    assert S.zeros().is_zero() and S.zeros(label="Z").label == "Z"     # a zero scalar; a name
