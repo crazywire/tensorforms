@@ -44,7 +44,7 @@ class Derivatives:
         G, _ = _geometry(self)
         if G is None:
             return self.d()
-        _tangent_only(self, "nabla")
+        _assert_tangent_space(self)
         return self.d() + sum((1 if s.is_up else -1) * self.apply(G, i, _summed(s))    # + on up, − on down and form
                               for i, s in enumerate(self.indices))
 
@@ -55,7 +55,7 @@ class Derivatives:
         Y = Xa.d()
         G, _ = _geometry(self)
         if G is not None:
-            _tangent_only(self, "wedge_nabla")
+            _assert_tangent_space(self)
             Y = Y + sum((1 if s.is_up else -1) * Xa.apply(G, i, _summed(s))          # value indices only
                         for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 1)._new(label=None)
@@ -66,7 +66,7 @@ class Derivatives:
         _, R = _geometry(self)
         if R is None:
             return Y
-        _tangent_only(self, "curvature")
+        _assert_tangent_space(self)
         R = R()
         return Y + sum((1 if s.is_up else -1) * self.apply(R, i, _summed(s)) for i, s in enumerate(self.indices))
 
@@ -77,7 +77,7 @@ class Derivatives:
         Y = _zero_with_new_indices(Xa, 2)
         _, R = _geometry(self)
         if R is not None:
-            _tangent_only(self, "wedge_curvature")
+            _assert_tangent_space(self)
             R = R()
             Y = Y + sum((1 if s.is_up else -1) * Xa.apply(R, i, _summed(s)) for i, s in enumerate(Xa.indices) if not s.is_form)
         return _wedge_new(Y, p, 2)._new(label=None)
@@ -93,7 +93,7 @@ class Derivatives:
                 or not v.indices[0].is_up or v.indices[0].is_form or v.indices[0].space is not M.tangent):
             raise IndexMismatchError("lie: v must be a vector field (one up value index); "
                             f"got {getattr(v, 'declaration', lambda: v)()}")
-        _tangent_only(self, "lie")
+        _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
         return self.d()(v) + sum((-1 if s.is_up else 1) * self.apply(J, i, _summed(s))   # − on up, + on down and form
                                  for i, s in enumerate(self.indices))
@@ -131,12 +131,10 @@ def _summed(s):
     return 1 if s.is_up else 0
 
 
-def _tangent_only(X, what):
+def _assert_tangent_space(X):
     """The derivatives correct tangent-space indices only (Γ and R act there)."""
-    for s in X.indices:
-        if s.space is not X.manifold.tangent:
-            raise NotImplementedError(f"{what}: index {s.label} is not in {X.manifold.tangent.label}; "
-                                      "only tangent-space indices are supported")
+    if any(s.space is not X.manifold.tangent for s in X.indices):
+        raise NotImplementedError("the indices must be in the tangent space")
 
 
 def _zero_with_new_indices(X, count):
