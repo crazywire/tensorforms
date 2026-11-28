@@ -83,8 +83,9 @@ class Derivatives:
 
 def _on_each_index(X, A, values_only=False):
     """A acting on each of X's indices, added up: +A on an up index (A's ↓ summed, as in Av),
-    −A on a down or form index (A's ↑ summed, as in wA). A is a matrix from a space to itself,
-    ↑ then ↓, with any form indices. The sum starts from zero, so with nothing to correct it is the zero of the right shape."""
+    −A on a down or form index (A's ↑ summed, as in wA). A's value indices are ↑ then ↓ in one
+    space, so each index keeps its space; A may have form indices. The sum starts from zero, so
+    with no index to act on it is the zero of the right shape."""
     if (len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down)
             or A.indices[0].space is not A.indices[1].space):
         raise IndexMismatchError(f"A's value indices must be ↑ then ↓ in the same space, not {A.declaration()}")
