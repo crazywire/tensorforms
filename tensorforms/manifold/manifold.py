@@ -17,7 +17,7 @@ from .space import Space
 from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
 from .volume import volume_form
-from ..errors import IndexMismatchError, InvalidCoordinateError, MissingMetricError
+from ..errors import IndexMismatchError, InvalidCoordinateError, InvalidMetricError, MissingMetricError
 
 
 class Manifold:
@@ -26,12 +26,14 @@ class Manifold:
         metric: a matrix, or a tensor with two down value indices; checked here.
         ambient, map: for a submanifold, the manifold it sits in and every ambient coordinate
         written in this one's coordinates, e.g. {x: cos(u), y: sin(u)}. The metric then comes
-        from the ambient's (pulled back); C.map is the map as a tensor and C.map.d() is E, C's coordinate frame in ambient components."""
+        from the ambient's (pulled back); C.map is the map as a tensor and C.map.d() is E, C's coordinate frame in ambient components.
+        If the pulled-back metric is degenerate (a null submanifold, like a light ray), there is no metric."""
         self.coords = list(coords)
         self.dim = len(self.coords)
         self.label = label
         self.tangent = Space(f"T{self}", self.dim)      # value and form indices live here
         self._g = self._ginv = None
+        self._null = False      # a submanifold whose pulled-back metric is degenerate
         self._cache = {}        # Γ, R, Ric, R_s, G: computed once
         self.ambient, self.map = ambient, None
         if (ambient is None) != (map is None):
@@ -45,7 +47,12 @@ class Manifold:
                 metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
         if metric is not None:
             self._g = build_metric(self, metric)
-            self._ginv = inverse_metric(self._g)
+            try:
+                self._ginv = inverse_metric(self._g)
+            except InvalidMetricError:
+                if ambient is None:                            # a metric you give must be invertible
+                    raise
+                self._g, self._null = None, True
 
     def __repr__(self):
         g = "with a metric" if self._g is not None else "no metric"
@@ -179,7 +186,8 @@ class Manifold:
     @property
     def g(self):
         if self._g is None:
-            raise MissingMetricError("the manifold must have a metric")
+            raise MissingMetricError("the induced metric must be invertible" if self._null
+                                     else "the manifold must have a metric")
         return self._g._new(label=self._g.label)
 
     @property
