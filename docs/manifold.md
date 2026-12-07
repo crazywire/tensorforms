@@ -122,7 +122,7 @@ and `pullback` then carries every tensor, up indices included.
 Integrating over a submanifold: see [Integration](integration.md).
 
 The metric comes from the ambient's, so a submanifold is not given one. A map that collapses a
-direction is refused, with or without a metric: the columns of E must be independent. Index labels: Greek in a manifold's own
+direction is refused, with or without a metric: E must have full rank (its columns independent). Index labels: Greek in a manifold's own
 tangent space, Latin in any other, so the map's index is a.
 
 ## Ready-made manifolds

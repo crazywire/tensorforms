@@ -251,4 +251,4 @@ def _assert_full_rank(C):
     C, must be independent (E has rank C.dim). No metric is needed."""
     E = sp.Matrix(C.map.d().data.tolist())
     if E.rank(iszerofunc=is_zero) < C.dim:
-        raise InvalidCoordinateError("map: must not collapse a direction (the columns of E = map.d() must be independent)")
+        raise InvalidCoordinateError("map: E must have full rank")
