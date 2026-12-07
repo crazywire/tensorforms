@@ -700,10 +700,10 @@ def test_lie_keeps_index_order():
 # ------------------------------------ submanifolds and integration
 def test_submanifold():
     x, y = sp.symbols("x y", real=True)
-    u = sp.Symbol("u", real=True)
+    u, a = sp.symbols("u a", real=True)
     P = Manifold([x, y], metric=sp.eye(2))
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
-    assert C.g.data.tolist() == [[1]]                                    # du²
+    assert C.g.data.tolist() == [[1]]                                 # du²
     assert repr(C.map) == "Tensor(a↑)" and repr(C.map.d()) == "Tensor(a↑ μ)"   # Latin: the ambient's directions
     assert C.map.d().data.tolist() == [[-sp.sin(u)], [sp.cos(u)]]        # the frame E
     assert is_zero(C.pullback(P.one_form([-y, x]))[0] - 1)               # −y dx + x dy → du
@@ -713,7 +713,8 @@ def test_submanifold():
     assert S.g.data.tolist() == [[1, 0], [0, sp.sin(th) ** 2]] and is_zero(S.gaussian_curvature() - 1)
     B = Manifold([x, y])                                                 # no metric: pullback still works
     assert not Manifold([u], ambient=B, map={x: u, y: u ** 2}).has_metric()
-    cases = [(lambda: Manifold([u], ambient=P, map={x: 0, y: 0}), tf.InvalidMetricError),    # collapses
+    cases = [(lambda: Manifold([u], ambient=P, map={x: 0, y: 0}), tf.InvalidCoordinateError),  # collapses
+             (lambda: Manifold([u, a], ambient=B, map={x: u + a, y: u + a}), tf.InvalidCoordinateError),  # no metric: still refused
              (lambda: Manifold([u], ambient=P, map={x: u}), tf.InvalidCoordinateError),       # y missing
              (lambda: Manifold([u], ambient=P, map={x: u, y: x}), tf.InvalidCoordinateError), # uses x
              (lambda: Manifold([u], ambient=P), TypeError),
@@ -738,10 +739,6 @@ def test_change_of_coordinates():
     u = sp.Symbol("u", real=True)
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
     assert_raises(tf.IndexMismatchError, lambda: C.pullback(P.vector([1, 0])))   # smaller: up indices still refused
-    a, b = sp.symbols("a b", real=True)
-    B = Manifold([x, y])                                               # no metric, so the map isn't refused at creation
-    flat = Manifold([a, b], ambient=B, map={x: a + b, y: a + b})       # E has determinant 0
-    assert_raises(tf.NonInvertibleError, lambda: flat.pullback(B.vector([1, 0])))
 
 
 def test_integrate():
