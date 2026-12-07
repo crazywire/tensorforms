@@ -14,9 +14,10 @@ from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
 from .metric import build_metric, inverse_metric
 from .space import Space
+from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
 from .volume import volume_form
-from ..errors import IndexMismatchError, InvalidCoordinateError, MissingMetricError, NonInvertibleError
+from ..errors import IndexMismatchError, InvalidCoordinateError, MissingMetricError
 
 
 class Manifold:
@@ -39,6 +40,7 @@ class Manifold:
             if metric is not None:
                 raise TypeError("Manifold: a submanifold's metric comes from its ambient manifold; don't give one")
             self.map = _map_tensor(self, ambient, map)
+            _assert_no_collapse(self)
             if ambient.has_metric():
                 metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
         if metric is not None:
@@ -168,11 +170,7 @@ class Manifold:
         Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
         E = self.map.d().as_value()                            # the frame (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
         if any(s.is_up for s in X.indices):
-            try:
-                Einv = E.inverse()                             # (μ↑ a↓): ∂u^μ/∂x^a
-            except NonInvertibleError:
-                raise NonInvertibleError("pullback: the map's frame E is not invertible (determinant 0), "
-                                         "so up indices can't be carried") from None
+            Einv = E.inverse()                                 # (μ↑ a↓): ∂u^μ/∂x^a; E has full rank (checked at creation)
         for i, s in enumerate(X.indices):                      # each index in place: E on down and form, E⁻¹ on up
             Y = Y.apply(Einv, i, 1) if s.is_up else Y.apply(E, i, 0)
         return Y.relabel_indices({i: s.label for i, s in enumerate(X.indices)})   # each keeps its label
@@ -246,3 +244,11 @@ def _map_tensor(C, P, map):
         raise InvalidCoordinateError(f"map: uses {sorted(stray, key=str)}, ambient coordinates that aren't among {tuple(C.coords)}")
     a = Index(LATIN_LETTERS[0], P.tangent)
     return Tensor(C, data, [a.up])
+
+
+def _assert_no_collapse(C):
+    """Refused if the frame E is shown to collapse a direction: its columns, one per coordinate of
+    C, must be independent (E has rank C.dim). No metric is needed."""
+    E = sp.Matrix(C.map.d().data.tolist())
+    if E.rank(iszerofunc=is_zero) < C.dim:
+        raise InvalidCoordinateError("map: must not collapse a direction (the columns of E = map.d() must be independent)")
