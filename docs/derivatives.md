@@ -21,6 +21,9 @@ Each returns a new tensor with no label. Conventions:
 * d∧ multiplies by p + 1 after antisymmetrizing, and ∇∧∇∧ by C(p+2; 2, p), where p is the number
   of form indices of X.
 * The curvature derivatives act with R on each index; they don't differentiate X.
+* On a submanifold, an index in an ambient's space (Latin, e.g. from `C.map.d()`) is corrected with
+  that ambient's Γ or R, pulled back along the map: its value indices stay the ambient's, its form
+  indices become the submanifold's directions. The Lie derivative refuses such an index.
 
 ### The Lie derivative
 
@@ -65,6 +68,26 @@ print(e_theta.nabla().simplify().data)
  [0 0]]
 [[0 0]
  [0 1/tan(theta)]]
+```
+
+### Example: geodesics
+
+A curve with unknown functions; u = E(∂_τ) is its velocity, a vector in the ambient's space.
+∇u(u) = 0 is the geodesic equation. Nothing uses the curve's own metric, so it works for light
+rays too.
+
+```python
+tau = sp.Symbol("tau", real=True)
+Th, Ph = sp.Function("Theta")(tau), sp.Function("Phi")(tau)
+C = Manifold([tau], ambient=S, map={th: Th, ph: Ph})
+d_tau = C.vector([1])
+u = C.map.d()(d_tau)
+print(u.nabla()(d_tau).simplify().data)
+```
+
+```text
+[-sin(2*Theta(tau))*Derivative(Phi(tau), tau)**2/2 + Derivative(Theta(tau), (tau, 2))
+ Derivative(Phi(tau), (tau, 2)) + 2*Derivative(Phi(tau), tau)*Derivative(Theta(tau), tau)/tan(Theta(tau))]
 ```
 
 ### Example: d∧ of a 1-form in the plane
