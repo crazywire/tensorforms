@@ -563,15 +563,40 @@ def test_apply():
     wa = C.tensor(a.down, data=[-sp.sin(u), sp.cos(u)])                # −y dx + x dy along C, as (a↓)
     pulled = wa.apply(E, 0, 0)
     assert pulled.declaration() == "(μ↓)" and is_zero(pulled[0] - 1)  # → du, in C's own letters
-    for derivative in (C.map.nabla, C.map.wedge_nabla, C.map.curvature, C.map.wedge_curvature,
-                       lambda: C.map.lie(C.vector([1]))):                 # C's map: an ambient index
-        assert_raises(NotImplementedError, derivative)
+    assert_raises(NotImplementedError, lambda: C.map.lie(C.vector([1])))  # C's map: an ambient index
     for bad in (lambda: v.apply(v, 0, 0),                              # not two value indices
                 lambda: v.apply(S.ginv, 0, 1),                         # g⁻¹'s index doesn't pair with μ↑
                 lambda: v.apply(G, 0, 0),                              # Γ's ρ↑ doesn't pair with μ↑
                 lambda: v.apply(G, 0, 2),                              # Γ's μ is a form index
                 lambda: S.one_form([1, 0]).apply(S.ginv, 0, 1)):       # a form index can't go up
         assert_raises(tf.IndexMismatchError, bad)
+
+
+def test_nabla_along_maps():
+    th, ph, u, c = sp.Symbol("theta", real=True), sp.Symbol("phi", real=True), sp.Symbol("u", real=True), sp.Symbol("c", positive=True)
+    S = Manifold([th, ph], metric=[[1, 0], [0, sp.sin(th) ** 2]])          # unit sphere
+
+    def acceleration(C):                                                  # ∇u(u), u = E(∂_u)
+        du = C.vector([1])
+        v = C.map.d()(du)
+        return v.nabla()(du).simplify().data.tolist()
+
+    assert acceleration(Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u})) == [0, 0]       # equator: a geodesic
+    assert acceleration(Manifold([u], ambient=S, map={th: sp.pi / 4, ph: u})) == [-sp.Rational(1, 2), 0]   # a latitude: not
+    t, x = sp.symbols("t x", real=True)
+    M = Manifold([t, x], metric=[[-c ** 2, 0], [0, 1]])
+    light = Manifold([u], ambient=M, map={t: u, x: c * u})                # null: no metric of its own
+    assert not light.has_metric() and acceleration(light) == [0, 0]
+    E3 = tf.Manifold.euclidean(3)
+    X, Y, Z = E3.coords
+    S3 = Manifold([th, ph], ambient=E3, map={X: sp.sin(th) * sp.cos(ph), Y: sp.sin(th) * sp.sin(ph), Z: sp.cos(th)})
+    equator = Manifold([u], ambient=S3, map={th: sp.pi / 2, ph: u})
+    du = equator.vector([1])
+    v3 = equator.pullback(S3.map.d(), "μ")(du)                            # its velocity in 3D: an index two levels up
+    assert v3.nabla()(du).simplify().data.tolist() == [-sp.cos(u), -sp.sin(u), 0]   # bends towards the centre in 3D
+    a, b = sp.symbols("a b", real=True)
+    D = Manifold([a, b], ambient=S, map={th: a, ph: b})                   # S relabelled: its frame is parallel
+    assert D.map.d().nabla().is_zero() and D.map.d().curvature().is_zero()
 
 
 def test_products_need_a_tensor():

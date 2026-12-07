@@ -6,7 +6,8 @@ derivative along a vector field (needs no metric). They are tensor methods: Tens
     once         nabla     = d + Γ       wedge_nabla      = d∧ + Γ∧  (value indices)
     twice        curvature = R           wedge_curvature  = R∧       (value indices)
 
-Γ and R always come from the manifold (no torsion: Γ is built from the metric).
+Γ and R come from the metric (no torsion), of the manifold each index belongs to: the tensor's own,
+or one it sits in (then pulled back along the map).
 Γ and R act on each index: + from the left on up indices, − from the right on down indices.
 nabla and curvature act on every index. The wedged ones act only on value indices:
 the form-index terms cancel (Γ is S-symmetric; R by the first Bianchi identity).
@@ -42,28 +43,24 @@ class Derivatives:
 
     def nabla(self):
         """Covariant derivative: ∇X = dX + Γ on each index."""
-        _assert_tangent_space(self)
-        return self.d() + _on_each_index(self, self.manifold.levi_civita())
+        return self.d() + _on_each_index_by_space(self, _levi_civita)
 
     def wedge_nabla(self):
         """Wedge derivative: ∇∧X = d∧X + Γ on each value index."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
-        _assert_tangent_space(self)
-        Y = Xa.d() + _on_each_index(Xa, self.manifold.levi_civita(), values_only=True)
+        Y = Xa.d() + _on_each_index_by_space(Xa, _levi_civita, values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""
-        _assert_tangent_space(self)
-        return _on_each_index(self, self.manifold.riemann())
+        return _on_each_index_by_space(self, _riemann)
 
     def wedge_curvature(self):
         """Wedge curvature: ∇∧∇∧X = R on each value index. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        _assert_tangent_space(self)
-        return _wedge_new(_on_each_index(Xa, self.manifold.riemann(), values_only=True), p, 2)._new(label=None)
+        return _wedge_new(_on_each_index_by_space(Xa, _riemann, values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -81,18 +78,49 @@ class Derivatives:
 
 # ---------------------------------------------------------------- helpers
 
+def _levi_civita(m):
+    return m.levi_civita()
+
+
+def _riemann(m):
+    return m.riemann()
+
+
+def _on_each_index_by_space(X, of, values_only=False):
+    """of(m), m's Γ or R, on each of X's indices, where m is the manifold the index's space belongs
+    to: X's own, or one it sits in (pulled back onto X's manifold: its form indices become X's
+    directions, its value indices stay in m's space). With no index to act on, X's own."""
+    from ..manifold.manifold import _iter_ambients
+    M = X.manifold
+    spaces = []
+    for s in X.indices:
+        if not (values_only and s.is_form) and s.space not in spaces:
+            spaces.append(s.space)
+    Y = None
+    for space in spaces or [M.tangent]:
+        m = next((m for m in (M, *_iter_ambients(M)) if m.tangent is space), None)
+        if m is None:
+            raise NotImplementedError("the indices must be in the tangent space of this manifold or one it sits in")
+        A = of(m)
+        if m is not M:
+            A = M.pullback(A, *(A.indices[i].label for i in A._form_positions()))
+        term = _on_each_index(X, A, values_only)
+        Y = term if Y is None else Y + term
+    return Y
+
+
 def _on_each_index(X, A, values_only=False):
     """A acting on each of X's indices, added up: +A on an up index (A's ↓ summed, as in Av),
     −A on a down or form index (A's ↑ summed, as in wA). A's value indices are ↑ then ↓ in one
-    space, so each index keeps its space; A may have form indices. The sum starts from zero, so
-    with no index to act on it is the zero of the right shape."""
+    space, and only X's indices in that space are acted on; A may have form indices. The sum
+    starts from zero, so with no index to act on it is the zero of the right shape."""
     if (len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down)
             or A.indices[0].space is not A.indices[1].space):
         raise IndexMismatchError(f"A's value indices must be ↑ then ↓ in the same space, not {A.declaration()}")
     nv = len(X._value_positions())                   # A's form indices go first among X's forms
     Y = X.manifold.zeros(*X.indices[:nv], *_fresh_form_indices(X, len(A._form_positions())), *X.indices[nv:])
     for i, s in enumerate(X.indices):
-        if values_only and s.is_form:
+        if (values_only and s.is_form) or s.space is not A.indices[0].space:
             continue
         if s.is_up:
             Y = Y + X.apply(A, i, 1)
