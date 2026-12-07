@@ -713,6 +713,13 @@ def test_submanifold():
     assert S.g.data.tolist() == [[1, 0], [0, sp.sin(th) ** 2]] and is_zero(S.gaussian_curvature() - 1)
     B = Manifold([x, y])                                                 # no metric: pullback still works
     assert not Manifold([u], ambient=B, map={x: u, y: u ** 2}).has_metric()
+    t, c = sp.Symbol("t", real=True), sp.Symbol("c", positive=True)
+    M = Manifold([t, x], metric=[[-c ** 2, 0], [0, 1]])
+    L = Manifold([u], ambient=M, map={t: u, x: c * u})                   # a light ray: null, so no metric
+    assert not L.has_metric() and L.map.d().data.tolist() == [[1], [c]]
+    assert L.pullback(M.one_form([1, 0])).data.tolist() == [1]          # forms still pull back
+    for needs_metric in (lambda: L.g, lambda: L.volume_form()):
+        assert_raises(tf.MissingMetricError, needs_metric)
     cases = [(lambda: Manifold([u], ambient=P, map={x: 0, y: 0}), tf.InvalidCoordinateError),  # collapses
              (lambda: Manifold([u, a], ambient=B, map={x: u + a, y: u + a}), tf.InvalidCoordinateError),  # no metric: still refused
              (lambda: Manifold([u], ambient=P, map={x: u}), tf.InvalidCoordinateError),       # y missing
