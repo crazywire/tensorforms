@@ -43,24 +43,24 @@ class Derivatives:
 
     def nabla(self):
         """Covariant derivative: ∇X = dX + Γ on each index."""
-        return self.d() + _on_each_index_by_space(self, lambda m: m.levi_civita())
+        return self.d() + _on_each_index(self, lambda m: m.levi_civita())
 
     def wedge_nabla(self):
         """Wedge derivative: ∇∧X = d∧X + Γ on each value index."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
-        Y = Xa.d() + _on_each_index_by_space(Xa, lambda m: m.levi_civita(), values_only=True)
+        Y = Xa.d() + _on_each_index(Xa, lambda m: m.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""
-        return _on_each_index_by_space(self, lambda m: m.riemann())
+        return _on_each_index(self, lambda m: m.riemann())
 
     def wedge_curvature(self):
         """Wedge curvature: ∇∧∇∧X = R on each value index. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        return _wedge_new(_on_each_index_by_space(Xa, lambda m: m.riemann(), values_only=True), p, 2)._new(label=None)
+        return _wedge_new(_on_each_index(Xa, lambda m: m.riemann(), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -73,15 +73,18 @@ class Derivatives:
         _assert_tangent_space(v)
         _assert_tangent_space(self)
         J = v.d().as_value()                                        # J^a_c = ∂_c v^a
-        return self.d()(v) - _on_each_index(self, J)                  # − on up, + on down and form
+        return self.d()(v) - _on_each_index(self, lambda m: J)                  # − on up, + on down and form
 
 
 # ---------------------------------------------------------------- helpers
 
-def _on_each_index_by_space(X, of, values_only=False):
-    """of(m), m's Γ or R, on each of X's indices, where m is the manifold the index's space belongs
-    to: X's own, or one it sits in (pulled back onto X's manifold: its form indices become X's
-    directions, its value indices stay in m's space). With no index to act on, X's own."""
+def _on_each_index(X, of, values_only=False):
+    """of(m) acting on each of X's indices, added up, where m is the manifold the index's space
+    belongs to: X's own, or one it sits in (then pulled back along the map: A's form indices become
+    X's directions, its value indices stay in m's space). +A on an up index (A's ↓ summed, as in
+    Av), −A on a down or form index (A's ↑ summed, as in wA). A = of(m) has value indices ↑ then ↓
+    in m's space and may have form indices. The sum starts from zero, so with no index to act on
+    it is the zero of the right shape."""
     from ..manifold.manifold import _iter_ambients
     M = X.manifold
     spaces = []
@@ -96,28 +99,19 @@ def _on_each_index_by_space(X, of, values_only=False):
         A = of(m)
         if m is not M:
             A = M.pullback(A, *(A.indices[i].label for i in A._form_positions()))
-        term = _on_each_index(X, A, values_only)
-        Y = term if Y is None else Y + term
-    return Y
-
-
-def _on_each_index(X, A, values_only=False):
-    """A acting on each of X's indices, added up: +A on an up index (A's ↓ summed, as in Av),
-    −A on a down or form index (A's ↑ summed, as in wA). A's value indices are ↑ then ↓ in one
-    space, and only X's indices in that space are acted on; A may have form indices. The sum
-    starts from zero, so with no index to act on it is the zero of the right shape."""
-    if (len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down)
-            or A.indices[0].space is not A.indices[1].space):
-        raise IndexMismatchError(f"A's value indices must be ↑ then ↓ in the same space, not {A.declaration()}")
-    nv = len(X._value_positions())                   # A's form indices go first among X's forms
-    Y = X.manifold.zeros(*X.indices[:nv], *_fresh_form_indices(X, len(A._form_positions())), *X.indices[nv:])
-    for i, s in enumerate(X.indices):
-        if (values_only and s.is_form) or s.space is not A.indices[0].space:
-            continue
-        if s.is_up:
-            Y = Y + X.apply(A, i, 1)
-        else:
-            Y = Y - X.apply(A, i, 0)
+        if (len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down)
+                or A.indices[0].space is not space or A.indices[1].space is not space):
+            raise IndexMismatchError(f"A's value indices must be ↑ then ↓ in the index's space, not {A.declaration()}")
+        if Y is None:
+            nv = len(X._value_positions())           # A's form indices go first among X's forms
+            Y = M.zeros(*X.indices[:nv], *_fresh_form_indices(X, len(A._form_positions())), *X.indices[nv:])
+        for i, s in enumerate(X.indices):
+            if (values_only and s.is_form) or s.space is not space:
+                continue
+            if s.is_up:
+                Y = Y + X.apply(A, i, 1)
+            else:
+                Y = Y - X.apply(A, i, 0)
     return Y
 
 
