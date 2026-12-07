@@ -40,7 +40,7 @@ class Manifold:
             if metric is not None:
                 raise TypeError("Manifold: a submanifold's metric comes from its ambient manifold; don't give one")
             self.map = _map_tensor(self, ambient, map)
-            _assert_no_collapse(self)
+            _assert_full_rank(self)
             if ambient.has_metric():
                 metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
         if metric is not None:
@@ -246,7 +246,7 @@ def _map_tensor(C, P, map):
     return Tensor(C, data, [a.up])
 
 
-def _assert_no_collapse(C):
+def _assert_full_rank(C):
     """Refused if the frame E is shown to collapse a direction: its columns, one per coordinate of
     C, must be independent (E has rank C.dim). No metric is needed."""
     E = sp.Matrix(C.map.d().data.tolist())
