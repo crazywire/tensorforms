@@ -90,6 +90,37 @@ print(u.nabla()(d_tau).simplify().data)
  Derivative(Phi(tau), (tau, 2)) + 2*Derivative(Phi(tau), tau)*Derivative(Theta(tau), tau)/tan(Theta(tau))]
 ```
 
+### Example: light orbiting a black hole
+
+The same in Schwarzschild spacetime (units G = c = 1, so r = 3m means 3GM/c²). On a circle of radius
+r₀ with angular speed ω = dΦ/dT, the r-component of ∇u(u) gives ω² = m/r₀³ (Kepler's third law),
+and light also has g(u, u) = 0 (C.g, the curve's induced metric):
+
+```python
+import tensorforms as tf
+B = tf.Manifold.schwarzschild()
+t, r, th, ph = B.coords
+lam = sp.Symbol("lambda", real=True)
+T, R, P = (sp.Function(n)(lam) for n in ("T", "R", "Phi"))
+C = Manifold([lam], ambient=B, map={t: T, r: R, th: sp.pi/2, ph: P})   # in the equatorial plane
+d_lam = C.vector([1])
+a = C.map.d()(d_lam).nabla()(d_lam)                                    # ∇u(u)
+
+r0, w = sp.symbols("r_0 omega", positive=True)
+circle = {R.diff(lam, 2): 0, R.diff(lam): 0, P.diff(lam): w*T.diff(lam)}
+radial = (a.data[1].subs(circle).subs(R, r0) / T.diff(lam)**2).simplify()
+null = (C.g.data[0, 0].subs(circle).subs(R, r0) / T.diff(lam)**2).simplify()
+print(radial)
+print(sp.solve([radial, null], [r0, w], dict=True))
+```
+
+```text
+(-m + omega**2*r_0**3)*(2*m - r_0)/r_0**3
+[{omega: sqrt(3)/(9*m), r_0: 3*m}]
+```
+
+The photon sphere, r₀ = 3m: the edge of a black hole's shadow.
+
 ### Example: d∧ of a 1-form in the plane
 
 ```python
