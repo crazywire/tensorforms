@@ -43,24 +43,24 @@ class Derivatives:
 
     def nabla(self):
         """Covariant derivative: ∇X = dX + Γ on each index."""
-        return self.d() + _on_each_index_by_space(self, _levi_civita)
+        return self.d() + _on_each_index_by_space(self, lambda m: m.levi_civita())
 
     def wedge_nabla(self):
         """Wedge derivative: ∇∧X = d∧X + Γ on each value index."""
         p = len(self._form_positions())
         Xa = self.alt()                                   # wedge factors are antisymmetric first
-        Y = Xa.d() + _on_each_index_by_space(Xa, _levi_civita, values_only=True)
+        Y = Xa.d() + _on_each_index_by_space(Xa, lambda m: m.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""
-        return _on_each_index_by_space(self, _riemann)
+        return _on_each_index_by_space(self, lambda m: m.riemann())
 
     def wedge_curvature(self):
         """Wedge curvature: ∇∧∇∧X = R on each value index. X is never differentiated."""
         p = len(self._form_positions())
         Xa = self.alt()
-        return _wedge_new(_on_each_index_by_space(Xa, _riemann, values_only=True), p, 2)._new(label=None)
+        return _wedge_new(_on_each_index_by_space(Xa, lambda m: m.riemann(), values_only=True), p, 2)._new(label=None)
 
     def lie(self, v):
         """Lie derivative of X along the vector field v. The result has X's indices; no metric needed.
@@ -77,14 +77,6 @@ class Derivatives:
 
 
 # ---------------------------------------------------------------- helpers
-
-def _levi_civita(m):
-    return m.levi_civita()
-
-
-def _riemann(m):
-    return m.riemann()
-
 
 def _on_each_index_by_space(X, of, values_only=False):
     """of(m), m's Γ or R, on each of X's indices, where m is the manifold the index's space belongs
