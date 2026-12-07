@@ -748,6 +748,20 @@ def test_change_of_coordinates():
     assert_raises(tf.IndexMismatchError, lambda: C.pullback(P.vector([1, 0])))   # smaller: up indices still refused
 
 
+def test_pullback_named_and_further_up():
+    E = tf.Manifold.euclidean(3)
+    x, y, z = E.coords
+    th, ph, u = sp.symbols("theta phi u", real=True)
+    S = Manifold([th, ph], ambient=E, map={x: sp.sin(th) * sp.cos(ph), y: sp.sin(th) * sp.sin(ph), z: sp.cos(th)})
+    C = Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u})                 # the equator
+    G = S.levi_civita()                                                      # (ρ↑ σ↓ μ)
+    A = C.pullback(G, "μ")                                                   # only the form index: Γ along C
+    assert [s.space for s in A.indices] == [S.tangent, S.tangent, C.tangent]
+    assert_raises(tf.IndexMismatchError, lambda: C.pullback(G, "ρ"))         # a named up index is still refused
+    assert C.pullback(E.one_form([0, 0, 1])).data.tolist() == [0]            # dz, two levels down: z = 0 on the equator
+    assert C.pullback(E.one_form([1, 0, 0])).data.tolist() == [-sp.sin(u)]   # dx: x = cos u
+
+
 def test_integrate():
     S = tf.Manifold.sphere()
     th, ph = S.coords
