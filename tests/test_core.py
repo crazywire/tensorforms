@@ -588,7 +588,7 @@ def test_nabla_along_maps():
     light = Manifold([u], ambient=M, map={t: u, x: c * u})                # null: no metric of its own
     assert not light.has_metric() and acceleration(light) == [0, 0]
     v = light.map.d()(light.vector([1]))
-    assert ((light.along(M.g) @ v) @ v).value == 0                       # g(u, u) = 0 with M's metric along it
+    assert ((light.along(M.g) @ v) @ v).value == 0                       # guu = 0 with M's metric along it
     E3 = tf.Manifold.euclidean(3)
     X, Y, Z = E3.coords
     S3 = Manifold([th, ph], ambient=E3, map={X: sp.sin(th) * sp.cos(ph), Y: sp.sin(th) * sp.sin(ph), Z: sp.cos(th)})
@@ -599,6 +599,19 @@ def test_nabla_along_maps():
     a, b = sp.symbols("a b", real=True)
     D = Manifold([a, b], ambient=S, map={th: a, ph: b})                   # S relabelled: its frame is parallel
     assert D.map.d().nabla().is_zero() and D.map.d().curvature().is_zero()
+    m, r0 = sp.symbols("m r_0", positive=True)
+    B = tf.Manifold.schwarzschild(m)
+    t, r, th, ph = B.coords
+    k = sp.Symbol("k", real=True)
+
+    def tide(across, i):                                                  # R(u, ξ)u per unit gap, u per proper time
+        F = Manifold([u, k], ambient=B, map={t: u, th: sp.pi / 2, ph: 0, r: r0, **across})
+        du, dk = F.vector([1, 0]), F.vector([0, 1])
+        v, xi = F.map.d()(du), F.map.d()(dk)
+        A = v.curvature()(du)(dk)
+        return sp.simplify((A.data[i] / xi.data[i] / -((F.along(B.g) @ v) @ v).value).subs(k, 0))
+
+    assert [tide({r: r0 + k}, 1), tide({ph: k}, 3), tide({th: sp.pi / 2 + k}, 2)] == [2 * m / r0 ** 3, -m / r0 ** 3, -m / r0 ** 3]
 
 
 def test_products_need_a_tensor():
