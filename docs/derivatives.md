@@ -145,7 +145,7 @@ print(sp.simplify((A.data[1] / xi.data[1] / -guu.value).subs(kap, 0)))
 ```
 
 Stretched along the radius by 2m/r₀³ per unit gap; a sideways gap (`ph: kap`) is squeezed by
-−m/r₀³, and so is one out of the plane. The three add to zero: Ric u u = 0, empty space.
+−m/r₀³, and so is one out of the plane. The three add to zero: Ric_μν u^μ u^ν = 0, empty space.
 
 ### Example: d∧ of a 1-form in the plane
 
