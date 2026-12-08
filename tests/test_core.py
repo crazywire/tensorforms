@@ -599,6 +599,19 @@ def test_nabla_along_maps():
     a, b = sp.symbols("a b", real=True)
     D = Manifold([a, b], ambient=S, map={th: a, ph: b})                   # S relabelled: its frame is parallel
     assert D.map.d().nabla().is_zero() and D.map.d().curvature().is_zero()
+    m, r0 = sp.symbols("m r_0", positive=True)
+    B = tf.Manifold.schwarzschild(m)
+    t, r, th, ph = B.coords
+    k = sp.Symbol("k", real=True)
+
+    def tide(across, i):                                                  # R(u, ξ)u per unit gap, u per proper time
+        F = Manifold([u, k], ambient=B, map={t: u, th: sp.pi / 2, ph: 0, r: r0, **across})
+        du, dk = F.vector([1, 0]), F.vector([0, 1])
+        v, xi = F.map.d()(du), F.map.d()(dk)
+        A = v.curvature()(du)(dk)
+        return sp.simplify((A.data[i] / xi.data[i] / -((F.along(B.g) @ v) @ v).value).subs(k, 0))
+
+    assert [tide({r: r0 + k}, 1), tide({ph: k}, 3), tide({th: sp.pi / 2 + k}, 2)] == [2 * m / r0 ** 3, -m / r0 ** 3, -m / r0 ** 3]
 
 
 def test_products_need_a_tensor():

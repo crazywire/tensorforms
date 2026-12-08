@@ -121,6 +121,32 @@ print(sp.solve([radial, null], [r0, w], dict=True))
 
 The photon sphere, r₀ = 3m: the edge of a black hole's shadow.
 
+### Example: tides
+
+Neighbouring free paths drift apart or together: D²ξ/dτ² = R(u, ξ)u. Take a sheet with λ along
+(a particle at rest at r₀) and κ across (the gap ξ to its neighbour); `u.curvature()` fed ∂_λ and ∂_κ
+is R(u, ξ)u. Divided by g(u, u), u is per unit proper time:
+
+```python
+m, r0 = sp.symbols("m r_0", positive=True)
+B = tf.Manifold.schwarzschild(m)
+t, r, th, ph = B.coords
+lam, kap = sp.symbols("lambda kappa", real=True)
+S = Manifold([lam, kap], ambient=B, map={t: lam, r: r0 + kap, th: sp.pi/2, ph: 0})   # a radial gap
+d_lam, d_kap = S.vector([1, 0]), S.vector([0, 1])
+u, xi = S.map.d()(d_lam), S.map.d()(d_kap)
+A = u.curvature()(d_lam)(d_kap)                                         # R(u, ξ)u
+guu = (S.along(B.g) @ u) @ u
+print(sp.simplify((A.data[1] / xi.data[1] / -guu.value).subs(kap, 0)))
+```
+
+```text
+2*m/r_0**3
+```
+
+Stretched along the radius by 2m/r₀³ per unit gap; a sideways gap (`ph: kap`) is squeezed by
+−m/r₀³, and so is one out of the plane. The three add to zero: Ric(u, u) = 0, empty space.
+
 ### Example: d∧ of a 1-form in the plane
 
 ```python
