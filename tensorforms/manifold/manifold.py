@@ -9,6 +9,7 @@ import numpy as np
 import sympy as sp
 
 from ..tensor.index import Index
+from ..tensor.products import _assert_tensor
 from ..tensor.tensor import Tensor
 from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
@@ -17,7 +18,8 @@ from .space import Space
 from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
 from .volume import volume_form
-from ..errors import IndexMismatchError, InvalidCoordinateError, InvalidMetricError, MissingMetricError
+from ..errors import (IndexMismatchError, InvalidCoordinateError, InvalidMetricError, ManifoldMismatchError,
+                      MissingMetricError)
 
 
 class Manifold:
@@ -158,7 +160,8 @@ class Manifold:
         the map substituted into its components. Every index keeps its label, arrow, type and space,
         e.g. L.along(B.g) is B's metric along L, still taking B's vectors. From further up, one
         ambient at a time."""
-        _assert_from_an_ambient(self, X, "along")
+        _assert_tensor(X)
+        _assert_ambient_manifold(self, X)
         P = self.ambient
         if X.manifold is not P:
             X = P.along(X)                                     # first onto the ambient, then here
@@ -174,7 +177,8 @@ class Manifold:
         indices named (by label or Index), only those are carried; the others stay in their space,
         e.g. C.pullback(Γ, "μ"): Γ along C, its values still in the ambient's. From further up, one
         ambient at a time. Each index keeps its label, arrow and type."""
-        _assert_from_an_ambient(self, X, "pullback")
+        _assert_tensor(X)
+        _assert_ambient_manifold(self, X)
         P = self.ambient
         if X.manifold is not P:
             X = P.pullback(X, *indices)                        # first onto the ambient, then here
@@ -266,14 +270,10 @@ def _map_tensor(C, P, map):
     return Tensor(C, data, [a.up])
 
 
-def _assert_from_an_ambient(C, X, name):
-    """X must be a tensor on a manifold C sits in (its ambient, or one further up)."""
-    if C.ambient is None:
-        raise TypeError(f"{name}: {C} has no ambient manifold (make it with ambient=..., map=...)")
-    if not isinstance(X, Tensor):
-        raise TypeError(f"{name}: needs a tensor; got {type(X).__name__}")
+def _assert_ambient_manifold(C, X):
+    """X must be on a manifold C sits in (its ambient, or one further up)."""
     if X.manifold not in _iter_ambients(C):
-        raise IndexMismatchError(f"{name}: the tensor is on {X.manifold}, which {C} doesn't sit in")
+        raise ManifoldMismatchError("the tensor must be on a manifold this one sits in")
 
 
 def _iter_ambients(M):

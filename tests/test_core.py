@@ -754,8 +754,8 @@ def test_submanifold():
              (lambda: Manifold([u], ambient=P), TypeError),
              (lambda: Manifold([u], ambient=P, map={x: u, y: u}, metric=[[1]]), TypeError),
              (lambda: C.pullback(P.vector([1, 0])), tf.IndexMismatchError),                  # up index
-             (lambda: C.pullback(B.scalar(1)), tf.IndexMismatchError),                       # wrong ambient
-             (lambda: P.pullback(P.scalar(1)), TypeError)]                                   # P has no ambient
+             (lambda: C.pullback(B.scalar(1)), tf.ManifoldMismatchError),                    # wrong ambient
+             (lambda: P.pullback(P.scalar(1)), tf.ManifoldMismatchError)]                    # P has no ambient
     for make, kind in cases:
         assert_raises(kind, make)
 
@@ -789,6 +789,8 @@ def test_pullback_named_and_further_up():
     assert C.pullback(E.one_form([1, 0, 0])).data.tolist() == [-sp.sin(u)]   # dx: x = cos u
     gE = C.along(E.g)                                                        # E's metric on the equator: E's indices
     assert [s.space for s in gE.indices] == [E.tangent, E.tangent] and gE.data.tolist() == E.g.data.tolist()
+    assert_raises(tf.ManifoldMismatchError, lambda: S.along(C.scalar(1)))  # from below, not above
+    assert_raises(TypeError, lambda: C.along(1))
 
 
 def test_integrate():
