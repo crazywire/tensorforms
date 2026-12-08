@@ -273,7 +273,7 @@ def _map_tensor(C, P, map):
 def _assert_ambient_manifold(C, X):
     """X must be on a manifold C sits in (its ambient, or one further up)."""
     if X.manifold not in _iter_ambients(C):
-        raise ManifoldMismatchError("the tensor must be on a manifold this one sits in")
+        raise ManifoldMismatchError("the tensor must be on an ambient manifold")
 
 
 def _iter_ambients(M):
