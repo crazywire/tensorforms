@@ -117,10 +117,11 @@ and `pullback` then carries every tensor, up indices included.
 | `C.ambient` | the manifold C sits in |
 | `C.map` | the map as a tensor on C, (a↑): its index counts the ambient's directions |
 | `C.map.d()` | E (a↑ μ), C's coordinate frame in ambient components: the derivatives of the map |
+| `C.along(X)` | X, a tensor on the ambient, read at C's points (the map substituted); its indices stay the ambient's: `C.along(P.g)` still takes P's vectors |
 | `C.pullback(X)` | X, a tensor on the ambient, carried onto C: substitute the map, multiply each down or form index by E, and each up index by E⁻¹ (same dimension only) |
 | `C.pullback(X, "μ", …)` | only the named indices carried; the others stay in their space: `C.pullback(Γ, "μ")` is Γ along C, its values still the ambient's |
 
-`pullback` also takes a tensor from further up (an ambient's ambient), one ambient at a time.
+`along` and `pullback` also take a tensor from further up (an ambient's ambient), one ambient at a time.
 
 Integrating over a submanifold: see [Integration](integration.md).
 
