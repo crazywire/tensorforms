@@ -9,6 +9,7 @@ import numpy as np
 import sympy as sp
 
 from ..tensor.index import Index
+from ..tensor.products import _assert_tensor
 from ..tensor.tensor import Tensor
 from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
@@ -17,7 +18,8 @@ from .space import Space
 from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
 from .volume import volume_form
-from ..errors import IndexMismatchError, InvalidCoordinateError, InvalidMetricError, MissingMetricError
+from ..errors import (IndexMismatchError, InvalidCoordinateError, InvalidMetricError, ManifoldMismatchError,
+                      MissingMetricError)
 
 
 class Manifold:
@@ -153,24 +155,31 @@ class Manifold:
         return Tensor(self, data, [a.form], label)
 
     # ---------- submanifold ----------
+    def along(self, X):
+        """X, a tensor on the ambient manifold (or one further up), read at this submanifold's points:
+        the map substituted into its components. Every index keeps its label, arrow, type and space,
+        e.g. L.along(B.g) is B's metric along L, still taking B's vectors. A pullback of no index."""
+        return self._pullback(X, ())
+
     def pullback(self, X, *indices):
-        """X, a tensor on the ambient manifold (or one further up), carried onto this submanifold:
-        substitute the map into the components, then multiply each down or form index by the frame
+        """X, a tensor on the ambient manifold (or one further up), carried onto this submanifold: the
+        map substituted into its components, then each down or form index multiplied by the frame
         E = self.map.d(). Up indices only when this manifold has the ambient's dimension (a change of
         coordinates): each is multiplied by E⁻¹. Otherwise an up index may point off this manifold,
         so it is refused. With indices named (by label or Index), only those are carried; the others
         stay in their space, e.g. C.pullback(Γ, "μ"): Γ along C, its values still in the ambient's.
-        From further up, one ambient at a time. Each index keeps its label, arrow and type."""
-        if self.ambient is None:
-            raise TypeError(f"pullback: {self} has no ambient manifold (make it with ambient=..., map=...)")
-        if not isinstance(X, Tensor):
-            raise TypeError(f"pullback: needs a tensor; got {type(X).__name__}")
+        Each index keeps its label, arrow and type."""
+        return self._pullback(X, indices or None)
+
+    def _pullback(self, X, indices):
+        """pullback carrying the named indices: None for all of them, () for none (along). From
+        further up, one ambient at a time."""
+        _assert_tensor(X)
+        _assert_ambient_manifold(self, X)
         P = self.ambient
-        if X.manifold not in _iter_ambients(self):
-            raise IndexMismatchError(f"pullback: the tensor is on {X.manifold}, which {self} doesn't sit in")
         if X.manifold is not P:
-            X = P.pullback(X, *indices)                        # first onto the ambient, then here
-        carried = sorted({X.position(i) for i in indices}) if indices else range(len(X.indices))
+            X = P._pullback(X, indices)                        # first onto the ambient, then here
+        carried = range(len(X.indices)) if indices is None else sorted({X.position(i) for i in indices})
         for i in carried:
             s = X.indices[i]
             if s.is_up and self.dim != P.dim:
@@ -181,6 +190,8 @@ class Manifold:
         at = dict(zip(P.coords, self.map.data))
         data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
         Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
+        if not carried:
+            return Y
         E = self.map.d().as_value()                            # the frame (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
         if any(X.indices[i].is_up for i in carried):
             Einv = E.inverse()                                 # (μ↑ a↓): ∂u^μ/∂x^a; E has full rank (checked at creation)
@@ -258,6 +269,12 @@ def _map_tensor(C, P, map):
         raise InvalidCoordinateError(f"map: uses {sorted(stray, key=str)}, ambient coordinates that aren't among {tuple(C.coords)}")
     a = Index(LATIN_LETTERS[0], P.tangent)
     return Tensor(C, data, [a.up])
+
+
+def _assert_ambient_manifold(C, X):
+    """X must be on a manifold C sits in (its ambient, or one further up)."""
+    if X.manifold not in _iter_ambients(C):
+        raise ManifoldMismatchError("the tensor must be on an ambient manifold")
 
 
 def _iter_ambients(M):

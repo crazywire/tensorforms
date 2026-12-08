@@ -587,6 +587,8 @@ def test_nabla_along_maps():
     M = Manifold([t, x], metric=[[-c ** 2, 0], [0, 1]])
     light = Manifold([u], ambient=M, map={t: u, x: c * u})                # null: no metric of its own
     assert not light.has_metric() and acceleration(light) == [0, 0]
+    v = light.map.d()(light.vector([1]))
+    assert ((light.along(M.g) @ v) @ v).value == 0                       # g(u, u) = 0 with M's metric along it
     E3 = tf.Manifold.euclidean(3)
     X, Y, Z = E3.coords
     S3 = Manifold([th, ph], ambient=E3, map={X: sp.sin(th) * sp.cos(ph), Y: sp.sin(th) * sp.sin(ph), Z: sp.cos(th)})
@@ -752,8 +754,8 @@ def test_submanifold():
              (lambda: Manifold([u], ambient=P), TypeError),
              (lambda: Manifold([u], ambient=P, map={x: u, y: u}, metric=[[1]]), TypeError),
              (lambda: C.pullback(P.vector([1, 0])), tf.IndexMismatchError),                  # up index
-             (lambda: C.pullback(B.scalar(1)), tf.IndexMismatchError),                       # wrong ambient
-             (lambda: P.pullback(P.scalar(1)), TypeError)]                                   # P has no ambient
+             (lambda: C.pullback(B.scalar(1)), tf.ManifoldMismatchError),                    # wrong ambient
+             (lambda: P.pullback(P.scalar(1)), tf.ManifoldMismatchError)]                    # P has no ambient
     for make, kind in cases:
         assert_raises(kind, make)
 
@@ -785,6 +787,10 @@ def test_pullback_named_and_further_up():
     assert_raises(tf.IndexMismatchError, lambda: C.pullback(G, "ρ"))         # a named up index is still refused
     assert C.pullback(E.one_form([0, 0, 1])).data.tolist() == [0]            # dz, two levels down: z = 0 on the equator
     assert C.pullback(E.one_form([1, 0, 0])).data.tolist() == [-sp.sin(u)]   # dx: x = cos u
+    gE = C.along(E.g)                                                        # E's metric on the equator: E's indices
+    assert [s.space for s in gE.indices] == [E.tangent, E.tangent] and gE.data.tolist() == E.g.data.tolist()
+    assert_raises(tf.ManifoldMismatchError, lambda: S.along(C.scalar(1)))  # from below, not above
+    assert_raises(TypeError, lambda: C.along(1))
 
 
 def test_integrate():
