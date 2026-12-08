@@ -94,7 +94,7 @@ print(u.nabla()(d_tau).simplify().data)
 
 The same in Schwarzschild spacetime (units G = c = 1, so r = 3m means 3GM/c²). On a circle of radius
 r₀ with angular speed ω = dΦ/dT, the r-component of ∇u(u) gives ω² = m/r₀³ (Kepler's third law),
-and light also has g(u, u) = 0 (C.g, the curve's induced metric):
+and light also has guu = 0 (C.g, the curve's induced metric):
 
 ```python
 import tensorforms as tf
@@ -125,7 +125,7 @@ The photon sphere, r₀ = 3m: the edge of a black hole's shadow.
 
 Neighbouring free paths drift apart or together: D²ξ/dτ² = R(u, ξ)u. Take a sheet with λ along
 (a particle at rest at r₀) and κ across (the gap ξ to its neighbour); `u.curvature()` fed ∂_λ and ∂_κ
-is R(u, ξ)u. Divided by g(u, u), u is per unit proper time:
+is R(u, ξ)u. Divided by guu, u is per unit proper time:
 
 ```python
 m, r0 = sp.symbols("m r_0", positive=True)

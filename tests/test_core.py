@@ -588,7 +588,7 @@ def test_nabla_along_maps():
     light = Manifold([u], ambient=M, map={t: u, x: c * u})                # null: no metric of its own
     assert not light.has_metric() and acceleration(light) == [0, 0]
     v = light.map.d()(light.vector([1]))
-    assert ((light.along(M.g) @ v) @ v).value == 0                       # g(u, u) = 0 with M's metric along it
+    assert ((light.along(M.g) @ v) @ v).value == 0                       # guu = 0 with M's metric along it
     E3 = tf.Manifold.euclidean(3)
     X, Y, Z = E3.coords
     S3 = Manifold([th, ph], ambient=E3, map={X: sp.sin(th) * sp.cos(ph), Y: sp.sin(th) * sp.sin(ph), Z: sp.cos(th)})
