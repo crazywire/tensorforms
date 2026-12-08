@@ -158,31 +158,28 @@ class Manifold:
     def along(self, X):
         """X, a tensor on the ambient manifold (or one further up), read at this submanifold's points:
         the map substituted into its components. Every index keeps its label, arrow, type and space,
-        e.g. L.along(B.g) is B's metric along L, still taking B's vectors. From further up, one
-        ambient at a time."""
-        _assert_tensor(X)
-        _assert_ambient_manifold(self, X)
-        P = self.ambient
-        if X.manifold is not P:
-            X = P.along(X)                                     # first onto the ambient, then here
-        at = dict(zip(P.coords, self.map.data))
-        data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
-        return Tensor(self, data, X.indices, copy=False)
+        e.g. L.along(B.g) is B's metric along L, still taking B's vectors. A pullback of no index."""
+        return self._pullback(X, ())
 
     def pullback(self, X, *indices):
-        """X, a tensor on the ambient manifold (or one further up), carried onto this submanifold:
-        along(X), then each down or form index multiplied by the frame E = self.map.d(). Up indices
-        only when this manifold has the ambient's dimension (a change of coordinates): each is
-        multiplied by E⁻¹. Otherwise an up index may point off this manifold, so it is refused. With
-        indices named (by label or Index), only those are carried; the others stay in their space,
-        e.g. C.pullback(Γ, "μ"): Γ along C, its values still in the ambient's. From further up, one
-        ambient at a time. Each index keeps its label, arrow and type."""
+        """X, a tensor on the ambient manifold (or one further up), carried onto this submanifold: the
+        map substituted into its components, then each down or form index multiplied by the frame
+        E = self.map.d(). Up indices only when this manifold has the ambient's dimension (a change of
+        coordinates): each is multiplied by E⁻¹. Otherwise an up index may point off this manifold,
+        so it is refused. With indices named (by label or Index), only those are carried; the others
+        stay in their space, e.g. C.pullback(Γ, "μ"): Γ along C, its values still in the ambient's.
+        Each index keeps its label, arrow and type."""
+        return self._pullback(X, indices or None)
+
+    def _pullback(self, X, indices):
+        """pullback carrying the named indices: None for all of them, () for none (along). From
+        further up, one ambient at a time."""
         _assert_tensor(X)
         _assert_ambient_manifold(self, X)
         P = self.ambient
         if X.manifold is not P:
-            X = P.pullback(X, *indices)                        # first onto the ambient, then here
-        carried = sorted({X.position(i) for i in indices}) if indices else range(len(X.indices))
+            X = P._pullback(X, indices)                        # first onto the ambient, then here
+        carried = range(len(X.indices)) if indices is None else sorted({X.position(i) for i in indices})
         for i in carried:
             s = X.indices[i]
             if s.is_up and self.dim != P.dim:
@@ -190,7 +187,11 @@ class Manifold:
                                          f"(up indices only when the dimensions match: a change of coordinates)")
             if s.space is not P.tangent:
                 raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
-        Y = self.along(X)                                      # still ambient indices
+        at = dict(zip(P.coords, self.map.data))
+        data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
+        Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
+        if not carried:
+            return Y
         E = self.map.d().as_value()                            # the frame (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
         if any(X.indices[i].is_up for i in carried):
             Einv = E.inverse()                                 # (μ↑ a↓): ∂u^μ/∂x^a; E has full rank (checked at creation)
