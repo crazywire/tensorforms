@@ -14,7 +14,7 @@ from ..tensor.tensor import Tensor
 from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
 from .metric import build_metric, inverse_metric
-from .point import Point
+from .map import Map
 from .space import Space
 from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS
@@ -29,7 +29,7 @@ class Manifold:
         metric: a matrix, or a tensor with two down value indices; checked here.
         ambient, map: for a submanifold, the manifold it sits in and every ambient coordinate
         written in this one's coordinates, e.g. {x: cos(u), y: sin(u)}. The metric then comes
-        from the ambient's (pulled back); C.map is the map, a Point of the ambient moving with C's coordinates, and C.map.d() is E, C's coordinate frame in ambient components.
+        from the ambient's (pulled back); C.map is the Map from C to the ambient, and C.map.d() is E, C's coordinate frame in ambient components.
         If the pulled-back metric is degenerate (a null submanifold, like a light ray), there is no metric."""
         self.coords = list(coords)
         self.dim = len(self.coords)
@@ -44,7 +44,7 @@ class Manifold:
         if ambient is not None:
             if metric is not None:
                 raise TypeError("Manifold: a submanifold's metric comes from its ambient manifold; don't give one")
-            self.map = Point(ambient, map, moves_with=self)
+            self.map = Map(self, ambient, map)
             _assert_full_rank(self)
             if ambient.has_metric():
                 metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
@@ -155,10 +155,6 @@ class Manifold:
         a = index or self.index()
         return Tensor(self, data, [a.form], label)
 
-    def point(self, values):
-        """A point: {coordinate: value}, every coordinate given. Not a tensor; d of it is."""
-        return Point(self, values)
-
     # ---------- submanifold ----------
     def along(self, X):
         """X, a tensor on the ambient manifold (or one further up), read at this submanifold's points:
@@ -192,7 +188,7 @@ class Manifold:
                                          f"(up indices only when the dimensions match: a change of coordinates)")
             if s.space is not P.tangent:
                 raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
-        at = self.map.values
+        at = self.map.rule
         data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
         Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
         if not carried:
