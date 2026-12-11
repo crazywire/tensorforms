@@ -624,6 +624,8 @@ def test_map():
     assert E.declaration() == "(a↑ μ)" and E.data.tolist() == [[sp.cos(th), -r * sp.sin(th)], [sp.sin(th), r * sp.cos(th)]]  # e_r, e_θ
     for bad in (lambda: Q.map.nabla(), lambda: Q.map @ E, lambda: Q.map + Q.map):   # a map is not a tensor
         assert_raises((AttributeError, TypeError), bad)
+    assert_raises((AttributeError, TypeError), lambda: setattr(Q.map, "target", Q))   # made once: frozen
+    assert_raises(TypeError, lambda: Q.map.rule.__setitem__(x, r))        # and its rule read-only
     assert_raises(TypeError, lambda: Manifold([r, th], ambient=P, map=[r, th]))
     assert_raises(tf.InvalidCoordinateError, lambda: Manifold([r, th], ambient=P, map={x: r}))
     assert_raises(tf.InvalidCoordinateError, lambda: Manifold([r, th], ambient=P, map={x: r, y: x}))
