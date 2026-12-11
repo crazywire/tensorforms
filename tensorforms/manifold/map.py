@@ -48,12 +48,13 @@ class Map:
         return Tensor(S, data, [a.up, mu], copy=False)
 
     def tension(self):
-        """τ = tr(h⁻¹ ∇dX) (a↑): the tension field (Eells and Sampson). ∇dX is E differentiated with
-        both manifolds' Γ; h⁻¹ raises its source slot, which is then paired with ∇'s slot. A plain
-        trace (not divided by the dimension, unlike the mean curvature vector: τ = n H). τ = 0: a
-        geodesic for a worldline, Nambu–Goto for a string; any labels. Needs the source's metric, so
-        a null submanifold (a light ray) is refused."""
-        return self.d().as_value().nabla().raise_(1).tr(1, 2)
+        """τ = tr(h⁻¹ ∇dX) = ∇·(h⁻¹ dXᵀ) (a↑): the tension field (Eells and Sampson). dXᵀ puts E's
+        source slot first, h⁻¹ raises it, and the divergence pairs it with ∇'s slot (∇h⁻¹ = 0, so
+        raising before ∇ is the same). ∇ corrects each slot with its own manifold's Γ. A plain trace
+        (not divided by the dimension, unlike the mean curvature vector: τ = n H). τ = 0: a geodesic
+        for a worldline, Nambu–Goto for a string; any labels. Needs the source's metric, so a null
+        submanifold (a light ray) is refused."""
+        return self.d().as_value().T.raise_(0).dot_nabla()
 
     def along(self, X):
         """X, a tensor on the target (or a manifold further up), read at the source's points: the rule
