@@ -117,6 +117,7 @@ and `pullback` then carries every tensor, up indices included.
 | `C.ambient` | the manifold C sits in |
 | `C.map` | the map from C to the ambient: each ambient coordinate written in C's, `{x: cos(u), y: sin(u)}`. Not a tensor; `C.map.rule` is the dictionary |
 | `C.map.d()` | E (a↑ μ), C's coordinate frame in ambient components: the map's translation of arrows |
+| `C.map.tension()` | τ = tr(h⁻¹ ∇dX) (a↑), the tension field: how C bends in the ambient. Zero for a geodesic (any labels) or a Nambu–Goto string; n times the mean curvature vector. Needs C's metric: a null C is refused |
 | `C.map.along(X)` | X, a tensor on the ambient, read at C's points (the map substituted); its indices stay the ambient's: `C.map.along(P.g)` still takes P's vectors |
 | `C.map.pullback(X)` | X, a tensor on the ambient, carried onto C: substitute the map, multiply each down or form index by E, and each up index by E⁻¹ (same dimension only) |
 | `C.map.pullback(X, "μ", …)` | only the named indices carried; the others stay in their space: `C.map.pullback(Γ, "μ")` is Γ along C, its values still the ambient's |

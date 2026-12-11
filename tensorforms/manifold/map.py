@@ -47,6 +47,14 @@ class Map:
         mu = Index(_new_label(S.tangent, S, [a.label]), S.tangent).form
         return Tensor(S, data, [a.up, mu], copy=False)
 
+    def tension(self):
+        """τ = tr(h⁻¹ ∇dX) (a↑): the tension field (Eells and Sampson). ∇dX is E differentiated with
+        both manifolds' Γ; h⁻¹ raises its source slot, which is then paired with ∇'s slot. A plain
+        trace (not divided by the dimension, unlike the mean curvature vector: τ = n H). τ = 0: a
+        geodesic for a worldline, Nambu–Goto for a string; any labels. Needs the source's metric, so
+        a null submanifold (a light ray) is refused."""
+        return self.d().as_value().nabla().raise_(1).tr(1, 2)
+
     def along(self, X):
         """X, a tensor on the target (or a manifold further up), read at the source's points: the rule
         substituted into its components. Every index keeps its label, arrow, type and space, e.g.
