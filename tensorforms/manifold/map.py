@@ -39,13 +39,22 @@ class Map:
         object.__setattr__(self, "rule", MappingProxyType(data))      # read-only
 
     def d(self):
-        """E (a↑ μ): the translation of arrows, E(∂_μ) = the source's ∂_μ in the target's components.
+        """E = dX (a↑ μ): the translation of arrows, E(∂_μ) = the source's ∂_μ in the target's components.
         A tensor on the source; a in the target's tangent space."""
         S, T = self.source, self.target
         data = np.array([[sp.diff(e, u) for u in S.coords] for e in self.rule.values()], dtype=object)
         a = Index(_new_label(T.tangent, S, []), T.tangent)
         mu = Index(_new_label(S.tangent, S, [a.label]), S.tangent).form
         return Tensor(S, data, [a.up, mu], copy=False)
+
+    def tension(self):
+        """τ = tr(h⁻¹ ∇E) = ∇·(h⁻¹ Eᵀ) (a↑): the tension field (Eells and Sampson), E = self.d(). Eᵀ
+        puts E's source slot first, h⁻¹ raises it, and the divergence pairs it with ∇'s slot (∇h⁻¹ = 0, so
+        raising before ∇ is the same). ∇ corrects each slot with its own manifold's Γ. A plain trace
+        (not divided by the dimension, unlike the mean curvature vector: τ = n H). τ = 0: a geodesic
+        for a worldline, Nambu–Goto for a string; any labels. Needs the source's metric, so a null
+        submanifold (a light ray) is refused."""
+        return self.d().as_value().T.raise_(0).dot_nabla()
 
     def along(self, X):
         """X, a tensor on the target (or a manifold further up), read at the source's points: the rule

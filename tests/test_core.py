@@ -651,6 +651,30 @@ def test_dot_nabla():
         assert_raises(tf.IndexMismatchError, bad)
 
 
+def test_tension():
+    u, c = sp.Symbol("u", real=True), sp.Symbol("c", positive=True)
+    th, ph = sp.symbols("theta phi", real=True)
+    S = Manifold([th, ph], metric=[[1, 0], [0, sp.sin(th) ** 2]])                     # unit sphere
+    tension = lambda C: C.map.tension().simplify().data.tolist()
+    assert tension(Manifold([u], ambient=S, map={th: sp.pi / 4, ph: u})) == [-1, 0]       # a latitude bends
+    assert tension(Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u})) == [0, 0]        # the equator: a geodesic
+    assert tension(Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u ** 2})) == [0, 0]   # uneven labels: still zero
+    C = Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u ** 2})
+    dl = C.vector([1])
+    assert C.map.d()(dl).nabla()(dl).simplify().data.tolist() != [0, 0]                 # while ∇u(∂_λ) is not
+    m, r0 = sp.symbols("m r_0", positive=True)
+    B = tf.Manifold.schwarzschild(m)
+    t, r, Th, Ph = B.coords
+    orbit = Manifold([u], ambient=B, map={t: u, r: r0, Th: sp.pi / 2, Ph: sp.sqrt(m / r0 ** 3) * u})
+    assert tension(orbit) == [0, 0, 0, 0]                                                # Kepler's ω: free fall
+    hover = Manifold([u], ambient=B, map={t: u, r: r0, Th: sp.pi / 2, Ph: 0})
+    assert tension(hover) == [0, -m / r0 ** 2, 0, 0]                                     # held up: not free
+    x = sp.Symbol("x", real=True)
+    M = Manifold([t, x], metric=[[-c ** 2, 0], [0, 1]])
+    light = Manifold([u], ambient=M, map={t: u, x: c * u})
+    assert_raises(tf.MissingMetricError, light.map.tension)                              # null: no h⁻¹
+
+
 def test_products_need_a_tensor():
     v = tf.Manifold.sphere().vector([1, 0])
     for bad in (lambda: v @ 2, lambda: v.contract(2, 0, 0), lambda: v.otimes([1]),
