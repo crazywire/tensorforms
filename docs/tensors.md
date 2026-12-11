@@ -113,7 +113,8 @@ a metric, and k ≤ n.
 
 ### Example: curl and divergence
 
-curl v = ⋆ d∧ v♭ and div v = ⋆ d∧ ⋆ v♭, where v♭ = `v.lower().as_form()`:
+curl v = ⋆ d∧ v♭ and div v = ⋆ d∧ ⋆ v♭, where v♭ = `v.lower().as_form()`. The divergence is also
+`v.dot_nabla()` (∇·v), the same number; that one works for tensors too, e.g. ∇·T:
 
 ```python
 import tensorforms as tf
@@ -125,7 +126,7 @@ print(rotation.wedge_d().star().data.tolist())
 
 outward = E.vector([x, y, z])
 flat = outward.lower().as_form()
-print(flat.star().wedge_d().star().value, outward.nabla().tr(0, 1).value)
+print(flat.star().wedge_d().star().value, outward.dot_nabla().value)
 ```
 
 ```text

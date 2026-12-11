@@ -6,6 +6,7 @@
 | d∧ | `X.wedge_d()` | exterior derivative |
 | ∇ = d + Γ | `X.nabla()` | covariant derivative |
 | ∇∧ = d∧ + Γ∧ | `X.wedge_nabla()` | exterior covariant derivative |
+| ∇· | `X.dot_nabla()` | divergence: X's row (first index, up) paired with ∇'s slot |
 | ∇∧∇ = R | `X.curvature()` | commutator of covariant derivatives |
 | ∇∧∇∧ = R∧ | `X.wedge_curvature()` | exterior covariant derivative squared |
 | L_v | `X.lie(v)` | Lie derivative along a vector field v |

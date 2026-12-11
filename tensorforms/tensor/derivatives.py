@@ -4,6 +4,7 @@ derivative along a vector field (needs no metric). They are tensor methods: Tens
                  every index              wedged (form indices antisymmetrized)
     plain        d                       wedge_d          = d∧
     once         nabla     = d + Γ       wedge_nabla      = d∧ + Γ∧  (value indices)
+                 dot_nabla = ∇·: X's row paired with ∇'s slot (the divergence)
     twice        curvature = R           wedge_curvature  = R∧       (value indices)
 
 Γ and R come from the metric (no torsion), of the manifold each index belongs to: the tensor's own,
@@ -51,6 +52,14 @@ class Derivatives:
         Xa = self.alt()                                   # wedge factors are antisymmetric first
         Y = Xa.d() + _on_each_index(Xa, lambda m: m.levi_civita(), values_only=True)
         return _wedge_new(Y, p, 1)._new(label=None)
+
+    def dot_nabla(self):
+        """Divergence: ∇·X = X's row (its first index, up) paired with ∇'s slot. A vector gives a
+        scalar; T (μ↑ ν↓) gives (ν↓)."""
+        s = self.indices[0] if self.indices else None
+        if s is None or s.is_form or not s.is_up or s.space is not self.manifold.tangent:
+            raise IndexMismatchError("dot_nabla: the first index must be an up value index in the tangent space")
+        return self.nabla().tr(0, len(self._value_positions()))   # ∇'s slot: first among the forms
 
     def curvature(self):
         """Curvature operator: ∇∧∇X = R on each index. X is never differentiated."""

@@ -633,6 +633,24 @@ def test_map():
     assert_raises(tf.InvalidCoordinateError, lambda: Manifold([r, th], ambient=P, map={x: r, y: x}))
 
 
+def test_dot_nabla():
+    P = tf.Manifold.euclidean(2, coords="polar")
+    r, ph = P.coords
+    assert is_zero(P.vector([1, 0]).dot_nabla().value - 1 / r)           # ∇·∂_r = 1/r
+    v = P.vector([r, 0])                                                 # r ∂_r: spreads in both directions
+    assert is_zero(v.dot_nabla().value - 2)
+    assert is_zero(v.dot_nabla().value - v.lower().as_form().star().wedge_d().star().value)   # = ⋆d∧⋆v♭
+    u = sp.Symbol("u", real=True)
+    th, phi = sp.symbols("theta phi", real=True)
+    S = Manifold([th, phi], metric=[[1, 0], [0, sp.sin(th) ** 2]])
+    C = Manifold([u], ambient=S, map={th: sp.pi / 4, phi: u})            # a latitude
+    j = C.map.d().as_value().T.raise_(0)                                 # h⁻¹ dXᵀ (μ↑ a↑)
+    assert j.dot_nabla().simplify().data.tolist() == [-1, 0]             # ∇·(h⁻¹ dXᵀ) = H: it bends
+    for bad in (lambda: P.covector([1, 0]).dot_nabla(), lambda: P.one_form([1, 0]).dot_nabla(),
+                lambda: P.scalar(1).dot_nabla(), lambda: C.map.d().dot_nabla()):    # E's row: the ambient's
+        assert_raises(tf.IndexMismatchError, bad)
+
+
 def test_products_need_a_tensor():
     v = tf.Manifold.sphere().vector([1, 0])
     for bad in (lambda: v @ 2, lambda: v.contract(2, 0, 0), lambda: v.otimes([1]),
