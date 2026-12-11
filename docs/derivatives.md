@@ -74,8 +74,10 @@ print(e_theta.nabla().simplify().data)
 ### Example: geodesics
 
 A curve with unknown functions; u = E(∂_τ) is its velocity, a vector in the ambient's space.
-∇u(u) = 0 is the geodesic equation. Nothing uses the curve's own metric, so it works for light
-rays too.
+∇u(∂_τ) = 0 is the geodesic equation when τ is an affine label: one along which a geodesic gets no
+push along u from the labelling. For a massive particle that is proper time, up to τ → aτ + b;
+light has no proper time, and its affine labels are fixed, up to the same aτ + b, by this equation
+itself. Nothing uses the curve's own metric, so it works for light rays too.
 
 ```python
 tau = sp.Symbol("tau", real=True)
@@ -91,10 +93,29 @@ print(u.nabla()(d_tau).simplify().data)
  Derivative(Phi(tau), (tau, 2)) + 2*Derivative(Phi(tau), tau)*Derivative(Theta(tau), tau)/tan(Theta(tau))]
 ```
 
+With a label that is not affine, a geodesic gives ∇u(∂_λ) along u instead of zero. The equator run
+with φ = λ² is still a great circle; `C.map.tension()` (τ = tr(h⁻¹ ∇E), see
+[Manifold](manifold.md#submanifolds)) is zero for any label, but needs the curve's metric, so not
+for light:
+
+```python
+lam = sp.Symbol("lambda", real=True)
+C = Manifold([lam], ambient=S, map={th: sp.pi/2, ph: lam**2})
+d_lam = C.vector([1])
+u = C.map.d()(d_lam)
+print(u.data, u.nabla()(d_lam).simplify().data)   # ∇u(∂_λ) = u/λ: along u
+print(C.map.tension().simplify().data)
+```
+
+```text
+[0 2*lambda] [0 2]
+[0 0]
+```
+
 ### Example: light orbiting a black hole
 
 The same in Schwarzschild spacetime (units G = c = 1, so r = 3m means 3GM/c²). On a circle of radius
-r₀ with angular speed ω = dΦ/dT, the r-component of ∇u(u) gives ω² = m/r₀³ (Kepler's third law),
+r₀ with angular speed ω = dΦ/dT, the r-component of ∇u(∂_λ) gives ω² = m/r₀³ (Kepler's third law),
 and light also has guu = 0 (C.g, the curve's induced metric):
 
 ```python
@@ -105,7 +126,7 @@ lam = sp.Symbol("lambda", real=True)
 T, R, P = (sp.Function(n)(lam) for n in ("T", "R", "Phi"))
 C = Manifold([lam], ambient=B, map={t: T, r: R, th: sp.pi/2, ph: P})   # in the equatorial plane
 d_lam = C.vector([1])
-a = C.map.d()(d_lam).nabla()(d_lam)                                    # ∇u(u)
+a = C.map.d()(d_lam).nabla()(d_lam)                                    # ∇u(∂_λ)
 
 r0, w = sp.symbols("r_0 omega", positive=True)
 circle = {R.diff(lam, 2): 0, R.diff(lam): 0, P.diff(lam): w*T.diff(lam)}
