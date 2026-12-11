@@ -14,9 +14,10 @@ from ..tensor.tensor import Tensor
 from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
 from .metric import build_metric, inverse_metric
+from .map import Map
 from .space import Space
 from ..symbolic.simplify import is_zero
-from ..tensor.labels import GREEK_LETTERS, LATIN_LETTERS
+from ..tensor.labels import GREEK_LETTERS
 from .volume import volume_form
 from ..errors import (IndexMismatchError, InvalidCoordinateError, InvalidMetricError, ManifoldMismatchError,
                       MissingMetricError)
@@ -28,7 +29,7 @@ class Manifold:
         metric: a matrix, or a tensor with two down value indices; checked here.
         ambient, map: for a submanifold, the manifold it sits in and every ambient coordinate
         written in this one's coordinates, e.g. {x: cos(u), y: sin(u)}. The metric then comes
-        from the ambient's (pulled back); C.map is the map as a tensor and C.map.d() is E, C's coordinate frame in ambient components.
+        from the ambient's (pulled back); C.map is the Map from C to the ambient, and C.map.d() is E, C's coordinate frame in ambient components.
         If the pulled-back metric is degenerate (a null submanifold, like a light ray), there is no metric."""
         self.coords = list(coords)
         self.dim = len(self.coords)
@@ -43,7 +44,7 @@ class Manifold:
         if ambient is not None:
             if metric is not None:
                 raise TypeError("Manifold: a submanifold's metric comes from its ambient manifold; don't give one")
-            self.map = _map_tensor(self, ambient, map)
+            self.map = Map(self, ambient, map)
             _assert_full_rank(self)
             if ambient.has_metric():
                 metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
@@ -187,7 +188,7 @@ class Manifold:
                                          f"(up indices only when the dimensions match: a change of coordinates)")
             if s.space is not P.tangent:
                 raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
-        at = dict(zip(P.coords, self.map.data))
+        at = self.map.rule
         data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
         Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
         if not carried:
@@ -255,20 +256,6 @@ class Manifold:
 
     def einstein(self):
         return self._cached("G", lambda: einstein(self.ricci(), self.ricci_scalar(), self.g))
-
-
-def _map_tensor(C, P, map):
-    """The map as a tensor on C: one up index in P's tangent space (so a Latin label)."""
-    if not isinstance(map, dict):
-        raise TypeError(f"Manifold: map must be a dictionary {{ambient coordinate: expression}}; got {type(map).__name__}")
-    if set(map) != set(P.coords):
-        raise InvalidCoordinateError(f"map: must give every ambient coordinate {tuple(P.coords)}; got {tuple(map)}")
-    data = [sp.sympify(map[x]) for x in P.coords]
-    stray = {s for e in data for s in e.free_symbols} & (set(P.coords) - set(C.coords))
-    if stray:
-        raise InvalidCoordinateError(f"map: uses {sorted(stray, key=str)}, ambient coordinates that aren't among {tuple(C.coords)}")
-    a = Index(LATIN_LETTERS[0], P.tangent)
-    return Tensor(C, data, [a.up])
 
 
 def _assert_ambient_manifold(C, X):

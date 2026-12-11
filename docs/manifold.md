@@ -115,8 +115,8 @@ and `pullback` then carries every tensor, up indices included.
 | | |
 |---|---|
 | `C.ambient` | the manifold C sits in |
-| `C.map` | the map as a tensor on C, (a↑): its index counts the ambient's directions |
-| `C.map.d()` | E (a↑ μ), C's coordinate frame in ambient components: the derivatives of the map |
+| `C.map` | the map from C to the ambient: each ambient coordinate written in C's, `{x: cos(u), y: sin(u)}`. Not a tensor; `C.map.rule` is the dictionary |
+| `C.map.d()` | E (a↑ μ), C's coordinate frame in ambient components: the map's translation of arrows |
 | `C.along(X)` | X, a tensor on the ambient, read at C's points (the map substituted); its indices stay the ambient's: `C.along(P.g)` still takes P's vectors |
 | `C.pullback(X)` | X, a tensor on the ambient, carried onto C: substitute the map, multiply each down or form index by E, and each up index by E⁻¹ (same dimension only) |
 | `C.pullback(X, "μ", …)` | only the named indices carried; the others stay in their space: `C.pullback(Γ, "μ")` is Γ along C, its values still the ambient's |
@@ -129,7 +129,7 @@ The metric comes from the ambient's, so a submanifold is not given one. A map th
 direction is refused, with or without a metric: E must have full rank (its columns independent).
 If the pulled-back metric is degenerate (a null curve, like a light ray's worldline), the submanifold
 has no metric: forms, d, d∧ and pullback work, and anything that needs the metric is refused. Index labels: Greek in a manifold's own
-tangent space, Latin in any other, so the map's index is a.
+tangent space, Latin in any other, so E's first index is a.
 
 ## Ready-made manifolds
 

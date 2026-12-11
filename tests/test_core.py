@@ -558,12 +558,11 @@ def test_apply():
     x, y, u = sp.symbols("x y u", real=True)
     P = Manifold([x, y], metric=sp.eye(2))
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
-    a = C.map.indices[0]
+    a = C.map.d().indices[0]
     E = C.map.d().as_value()                                           # (a↑ μ↓): two spaces
     wa = C.tensor(a.down, data=[-sp.sin(u), sp.cos(u)])                # −y dx + x dy along C, as (a↓)
     pulled = wa.apply(E, 0, 0)
     assert pulled.declaration() == "(μ↓)" and is_zero(pulled[0] - 1)  # → du, in C's own letters
-    assert_raises(NotImplementedError, lambda: C.map.lie(C.vector([1])))  # C's map: an ambient index
     for bad in (lambda: v.apply(v, 0, 0),                              # not two value indices
                 lambda: v.apply(S.ginv, 0, 1),                         # g⁻¹'s index doesn't pair with μ↑
                 lambda: v.apply(G, 0, 0),                              # Γ's ρ↑ doesn't pair with μ↑
@@ -612,6 +611,26 @@ def test_nabla_along_maps():
         return sp.simplify((A.data[i] / xi.data[i] / -((F.along(B.g) @ v) @ v).value).subs(k, 0))
 
     assert [tide({r: r0 + k}, 1), tide({ph: k}, 3), tide({th: sp.pi / 2 + k}, 2)] == [2 * m / r0 ** 3, -m / r0 ** 3, -m / r0 ** 3]
+
+
+def test_map():
+    x, y, r, th = sp.symbols("x y r theta", real=True)
+    P = Manifold([x, y], metric=sp.eye(2))
+    Q = Manifold([r, th], ambient=P, map={y: r * sp.sin(th), x: r * sp.cos(th)})   # the plane in polar coordinates
+    assert Q.map.source is Q and Q.map.target is P
+    assert Q.map.rule == {x: r * sp.cos(th), y: r * sp.sin(th)}
+    assert repr(Q.map) == "{x: r*cos(theta), y: r*sin(theta)}"            # a dictionary, in P's coordinate order
+    E = Q.map.d()
+    assert E.declaration() == "(a↑ μ)" and E.data.tolist() == [[sp.cos(th), -r * sp.sin(th)], [sp.sin(th), r * sp.cos(th)]]  # e_r, e_θ
+    for bad in (lambda: Q.map.nabla(), lambda: Q.map @ E, lambda: Q.map + Q.map):   # a map is not a tensor
+        assert_raises((AttributeError, TypeError), bad)
+    assert_raises((AttributeError, TypeError), lambda: setattr(Q.map, "target", Q))   # made once: frozen
+    def change_rule():
+        Q.map.rule[x] = r
+    assert_raises(TypeError, change_rule)                                  # and its rule read-only
+    assert_raises(TypeError, lambda: Manifold([r, th], ambient=P, map=[r, th]))
+    assert_raises(tf.InvalidCoordinateError, lambda: Manifold([r, th], ambient=P, map={x: r}))
+    assert_raises(tf.InvalidCoordinateError, lambda: Manifold([r, th], ambient=P, map={x: r, y: x}))
 
 
 def test_products_need_a_tensor():
@@ -744,7 +763,7 @@ def test_submanifold():
     P = Manifold([x, y], metric=sp.eye(2))
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
     assert C.g.data.tolist() == [[1]]                                 # du²
-    assert repr(C.map) == "Tensor(a↑)" and repr(C.map.d()) == "Tensor(a↑ μ)"   # Latin: the ambient's directions
+    assert repr(C.map) == "{x: cos(u), y: sin(u)}" and repr(C.map.d()) == "Tensor(a↑ μ)"   # the map; d: Latin for the ambient's directions
     assert C.map.d().data.tolist() == [[-sp.sin(u)], [sp.cos(u)]]        # the frame E
     assert is_zero(C.pullback(P.one_form([-y, x]))[0] - 1)               # −y dx + x dy → du
     E = tf.Manifold.euclidean(coords="spherical")
