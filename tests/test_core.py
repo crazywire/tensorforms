@@ -587,13 +587,13 @@ def test_nabla_along_maps():
     light = Manifold([u], ambient=M, map={t: u, x: c * u})                # null: no metric of its own
     assert not light.has_metric() and acceleration(light) == [0, 0]
     v = light.map.d()(light.vector([1]))
-    assert ((light.along(M.g) @ v) @ v).value == 0                       # guu = 0 with M's metric along it
+    assert ((light.map.along(M.g) @ v) @ v).value == 0                       # guu = 0 with M's metric along it
     E3 = tf.Manifold.euclidean(3)
     X, Y, Z = E3.coords
     S3 = Manifold([th, ph], ambient=E3, map={X: sp.sin(th) * sp.cos(ph), Y: sp.sin(th) * sp.sin(ph), Z: sp.cos(th)})
     equator = Manifold([u], ambient=S3, map={th: sp.pi / 2, ph: u})
     du = equator.vector([1])
-    v3 = equator.pullback(S3.map.d(), "μ")(du)                            # its velocity in 3D: an index two levels up
+    v3 = equator.map.pullback(S3.map.d(), "μ")(du)                            # its velocity in 3D: an index two levels up
     assert v3.nabla()(du).simplify().data.tolist() == [-sp.cos(u), -sp.sin(u), 0]   # bends towards the centre in 3D
     a, b = sp.symbols("a b", real=True)
     D = Manifold([a, b], ambient=S, map={th: a, ph: b})                   # S relabelled: its frame is parallel
@@ -608,7 +608,7 @@ def test_nabla_along_maps():
         du, dk = F.vector([1, 0]), F.vector([0, 1])
         v, xi = F.map.d()(du), F.map.d()(dk)
         A = v.curvature()(du)(dk)
-        return sp.simplify((A.data[i] / xi.data[i] / -((F.along(B.g) @ v) @ v).value).subs(k, 0))
+        return sp.simplify((A.data[i] / xi.data[i] / -((F.map.along(B.g) @ v) @ v).value).subs(k, 0))
 
     assert [tide({r: r0 + k}, 1), tide({ph: k}, 3), tide({th: sp.pi / 2 + k}, 2)] == [2 * m / r0 ** 3, -m / r0 ** 3, -m / r0 ** 3]
 
@@ -765,7 +765,7 @@ def test_submanifold():
     assert C.g.data.tolist() == [[1]]                                 # du²
     assert repr(C.map) == "{x: cos(u), y: sin(u)}" and repr(C.map.d()) == "Tensor(a↑ μ)"   # the map; d: Latin for the ambient's directions
     assert C.map.d().data.tolist() == [[-sp.sin(u)], [sp.cos(u)]]        # the frame E
-    assert is_zero(C.pullback(P.one_form([-y, x]))[0] - 1)               # −y dx + x dy → du
+    assert is_zero(C.map.pullback(P.one_form([-y, x]))[0] - 1)               # −y dx + x dy → du
     E = tf.Manifold.euclidean(coords="spherical")
     r, th, ph = E.coords
     S = Manifold([th, ph], ambient=E, map={r: 1, th: th, ph: ph})       # a coordinate held fixed
@@ -776,7 +776,7 @@ def test_submanifold():
     M = Manifold([t, x], metric=[[-c ** 2, 0], [0, 1]])
     L = Manifold([u], ambient=M, map={t: u, x: c * u})                   # a light ray: null, so no metric
     assert not L.has_metric() and L.map.d().data.tolist() == [[1], [c]]
-    assert L.pullback(M.one_form([1, 0])).data.tolist() == [1]          # forms still pull back
+    assert L.map.pullback(M.one_form([1, 0])).data.tolist() == [1]          # forms still pull back
     for needs_metric in (lambda: L.g, lambda: L.volume_form()):
         assert_raises(tf.MissingMetricError, needs_metric)
     cases = [(lambda: Manifold([u], ambient=P, map={x: 0, y: 0}), tf.InvalidCoordinateError),  # collapses
@@ -785,9 +785,10 @@ def test_submanifold():
              (lambda: Manifold([u], ambient=P, map={x: u, y: x}), tf.InvalidCoordinateError), # uses x
              (lambda: Manifold([u], ambient=P), TypeError),
              (lambda: Manifold([u], ambient=P, map={x: u, y: u}, metric=[[1]]), TypeError),
-             (lambda: C.pullback(P.vector([1, 0])), tf.IndexMismatchError),                  # up index
-             (lambda: C.pullback(B.scalar(1)), tf.ManifoldMismatchError),                    # wrong ambient
-             (lambda: P.pullback(P.scalar(1)), tf.ManifoldMismatchError)]                    # P has no ambient
+             (lambda: C.map.pullback(P.vector([1, 0])), tf.IndexMismatchError),                  # up index
+             (lambda: C.map.pullback(B.scalar(1)), tf.ManifoldMismatchError),                    # wrong ambient
+             (lambda: C.map.pullback(C.scalar(1)), tf.ManifoldMismatchError)]                    # C's own: not from the target
+    assert P.map is None                                                                         # no ambient: no map
     for make, kind in cases:
         assert_raises(kind, make)
 
@@ -798,13 +799,13 @@ def test_change_of_coordinates():
     P = Manifold([x, y], metric=sp.eye(2))
     D = Manifold([rho, phi], ambient=P, map={x: rho * sp.cos(phi), y: rho * sp.sin(phi)})   # the plane, polar
     assert D.g.data.tolist() == [[1, 0], [0, rho ** 2]]
-    ex = D.pullback(P.vector([1, 0])).simplify()                       # ∂_x in polar: up index, uses E⁻¹
+    ex = D.map.pullback(P.vector([1, 0])).simplify()                       # ∂_x in polar: up index, uses E⁻¹
     assert ex.data.tolist() == [sp.cos(phi), -sp.sin(phi) / rho]
     v = P.vector([x, y ** 2])
-    assert is_zero((D.pullback(v).lower() @ D.pullback(v)).value - D.pullback(v.lower() @ v).value)   # length² kept
+    assert is_zero((D.map.pullback(v).lower() @ D.map.pullback(v)).value - D.map.pullback(v.lower() @ v).value)   # length² kept
     u = sp.Symbol("u", real=True)
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})
-    assert_raises(tf.IndexMismatchError, lambda: C.pullback(P.vector([1, 0])))   # smaller: up indices still refused
+    assert_raises(tf.IndexMismatchError, lambda: C.map.pullback(P.vector([1, 0])))   # smaller: up indices still refused
 
 
 def test_pullback_named_and_further_up():
@@ -814,15 +815,15 @@ def test_pullback_named_and_further_up():
     S = Manifold([th, ph], ambient=E, map={x: sp.sin(th) * sp.cos(ph), y: sp.sin(th) * sp.sin(ph), z: sp.cos(th)})
     C = Manifold([u], ambient=S, map={th: sp.pi / 2, ph: u})                 # the equator
     G = S.levi_civita()                                                      # (ρ↑ σ↓ μ)
-    A = C.pullback(G, "μ")                                                   # only the form index: Γ along C
+    A = C.map.pullback(G, "μ")                                                   # only the form index: Γ along C
     assert [s.space for s in A.indices] == [S.tangent, S.tangent, C.tangent]
-    assert_raises(tf.IndexMismatchError, lambda: C.pullback(G, "ρ"))         # a named up index is still refused
-    assert C.pullback(E.one_form([0, 0, 1])).data.tolist() == [0]            # dz, two levels down: z = 0 on the equator
-    assert C.pullback(E.one_form([1, 0, 0])).data.tolist() == [-sp.sin(u)]   # dx: x = cos u
-    gE = C.along(E.g)                                                        # E's metric on the equator: E's indices
+    assert_raises(tf.IndexMismatchError, lambda: C.map.pullback(G, "ρ"))         # a named up index is still refused
+    assert C.map.pullback(E.one_form([0, 0, 1])).data.tolist() == [0]            # dz, two levels down: z = 0 on the equator
+    assert C.map.pullback(E.one_form([1, 0, 0])).data.tolist() == [-sp.sin(u)]   # dx: x = cos u
+    gE = C.map.along(E.g)                                                        # E's metric on the equator: E's indices
     assert [s.space for s in gE.indices] == [E.tangent, E.tangent] and gE.data.tolist() == E.g.data.tolist()
-    assert_raises(tf.ManifoldMismatchError, lambda: S.along(C.scalar(1)))  # from below, not above
-    assert_raises(TypeError, lambda: C.along(1))
+    assert_raises(tf.ManifoldMismatchError, lambda: S.map.along(C.scalar(1)))  # from below, not above
+    assert_raises(TypeError, lambda: C.map.along(1))
 
 
 def test_integrate():
@@ -836,14 +837,14 @@ def test_integrate():
     C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})            # the unit circle
     rho, phi = sp.Symbol("rho", positive=True), sp.Symbol("phi", real=True)
     D = Manifold([rho, phi], ambient=P, map={x: rho * sp.cos(phi), y: rho * sp.sin(phi)})   # the disc
-    around = C.pullback(w).integrate({u: (0, 2 * sp.pi)})
-    inside = D.pullback(w.wedge_d()).integrate({rho: (0, 1), phi: (0, 2 * sp.pi)})
+    around = C.map.pullback(w).integrate({u: (0, 2 * sp.pi)})
+    inside = D.map.pullback(w.wedge_d()).integrate({rho: (0, 1), phi: (0, 2 * sp.pi)})
     assert is_zero(around - 2 * sp.pi) and is_zero(inside - around)        # Stokes
     E = tf.Manifold.euclidean(3)
     X, Y, Z = E.coords
     a, b = sp.symbols("a b", real=True)
     ball = Manifold([a, b], ambient=E, map={X: sp.sin(a) * sp.cos(b), Y: sp.sin(a) * sp.sin(b), Z: sp.cos(a)})
-    flux = ball.pullback(E.vector([X, Y, Z]).lower().as_form().star()).integrate({a: (0, sp.pi), b: (0, 2 * sp.pi)})
+    flux = ball.map.pullback(E.vector([X, Y, Z]).lower().as_form().star()).integrate({a: (0, sp.pi), b: (0, 2 * sp.pi)})
     assert is_zero(flux - 4 * sp.pi)                                       # flux of (x, y, z) out of the unit sphere
     dx, dy = P.one_form([1, 0]), P.one_form([0, 1])
     cases = [(lambda: P.scalar(1).integrate({x: (0, 1), y: (0, 1)}), tf.IndexMismatchError),        # scalar

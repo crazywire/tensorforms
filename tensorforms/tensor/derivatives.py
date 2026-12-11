@@ -98,7 +98,7 @@ def _on_each_index(X, of, values_only=False):
             raise NotImplementedError("the indices must be in the tangent space of this manifold or one it sits in")
         A = of(m)
         if m is not M:
-            A = M.pullback(A, *(A.indices[i].label for i in A._form_positions()))
+            A = M.map.pullback(A, *(A.indices[i].label for i in A._form_positions()))
         if (len(A._value_positions()) != 2 or not (A.indices[0].is_up and A.indices[1].is_down)
                 or A.indices[0].space is not space or A.indices[1].space is not space):
             raise IndexMismatchError(f"A's value indices must be ↑ then ↓ in the index's space, not {A.declaration()}")

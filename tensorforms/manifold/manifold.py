@@ -9,7 +9,6 @@ import numpy as np
 import sympy as sp
 
 from ..tensor.index import Index
-from ..tensor.products import _assert_tensor
 from ..tensor.tensor import Tensor
 from .connection import levi_civita
 from .curvature import einstein, ricci, riemann, ricci_scalar
@@ -19,8 +18,7 @@ from .space import Space
 from ..symbolic.simplify import is_zero
 from ..tensor.labels import GREEK_LETTERS
 from .volume import volume_form
-from ..errors import (IndexMismatchError, InvalidCoordinateError, InvalidMetricError, ManifoldMismatchError,
-                      MissingMetricError)
+from ..errors import InvalidCoordinateError, InvalidMetricError, MissingMetricError
 
 
 class Manifold:
@@ -47,7 +45,7 @@ class Manifold:
             self.map = Map(self, ambient, map)
             _assert_full_rank(self)
             if ambient.has_metric():
-                metric = self.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
+                metric = self.map.pullback(ambient.g).simplify()    # substituting leaves e.g. sin² + cos²
         if metric is not None:
             self._g = build_metric(self, metric)
             try:
@@ -155,51 +153,6 @@ class Manifold:
         a = index or self.index()
         return Tensor(self, data, [a.form], label)
 
-    # ---------- submanifold ----------
-    def along(self, X):
-        """X, a tensor on the ambient manifold (or one further up), read at this submanifold's points:
-        the map substituted into its components. Every index keeps its label, arrow, type and space,
-        e.g. L.along(B.g) is B's metric along L, still taking B's vectors. A pullback of no index."""
-        return self._pullback(X, ())
-
-    def pullback(self, X, *indices):
-        """X, a tensor on the ambient manifold (or one further up), carried onto this submanifold: the
-        map substituted into its components, then each down or form index multiplied by the frame
-        E = self.map.d(). Up indices only when this manifold has the ambient's dimension (a change of
-        coordinates): each is multiplied by E⁻¹. Otherwise an up index may point off this manifold,
-        so it is refused. With indices named (by label or Index), only those are carried; the others
-        stay in their space, e.g. C.pullback(Γ, "μ"): Γ along C, its values still in the ambient's.
-        Each index keeps its label, arrow and type."""
-        return self._pullback(X, indices or None)
-
-    def _pullback(self, X, indices):
-        """pullback carrying the named indices: None for all of them, () for none (along). From
-        further up, one ambient at a time."""
-        _assert_tensor(X)
-        _assert_ambient_manifold(self, X)
-        P = self.ambient
-        if X.manifold is not P:
-            X = P._pullback(X, indices)                        # first onto the ambient, then here
-        carried = range(len(X.indices)) if indices is None else sorted({X.position(i) for i in indices})
-        for i in carried:
-            s = X.indices[i]
-            if s.is_up and self.dim != P.dim:
-                raise IndexMismatchError(f"pullback: {s.label} is an up index; only down and form indices carry over "
-                                         f"(up indices only when the dimensions match: a change of coordinates)")
-            if s.space is not P.tangent:
-                raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
-        at = self.map.rule
-        data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
-        Y = Tensor(self, data, X.indices, copy=False)          # X along this manifold: still ambient indices
-        if not carried:
-            return Y
-        E = self.map.d().as_value()                            # the frame (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
-        if any(X.indices[i].is_up for i in carried):
-            Einv = E.inverse()                                 # (μ↑ a↓): ∂u^μ/∂x^a; E has full rank (checked at creation)
-        for i in carried:                                      # each index in place: E on down and form, E⁻¹ on up
-            Y = Y.apply(Einv, i, 1) if X.indices[i].is_up else Y.apply(E, i, 0)
-        return Y.relabel_indices({i: s.label for i, s in enumerate(X.indices)})   # each keeps its label
-
     # ---------- metric ----------
     @property
     def g(self):
@@ -256,12 +209,6 @@ class Manifold:
 
     def einstein(self):
         return self._cached("G", lambda: einstein(self.ricci(), self.ricci_scalar(), self.g))
-
-
-def _assert_ambient_manifold(C, X):
-    """X must be on a manifold C sits in (its ambient, or one further up)."""
-    if X.manifold not in _iter_ambients(C):
-        raise ManifoldMismatchError("the tensor must be on an ambient manifold")
 
 
 def _iter_ambients(M):
