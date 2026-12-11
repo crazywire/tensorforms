@@ -3,7 +3,7 @@
 | call | description |
 |---|---|
 | `X.integrate({θ: (0, π), φ: (0, 2π)})` | ∫ X over the coordinate ranges |
-| `C.pullback(X)` | X, a tensor on C's ambient manifold, carried onto the submanifold C |
+| `C.map.pullback(X)` | X, a tensor on C's ambient manifold, carried onto the submanifold C |
 
 * `integrate`: X has one form index per coordinate (μ ν …), antisymmetric. Every coordinate
   needs a range, by symbol or name; the orientation is the coordinate order. Returns a plain
@@ -18,7 +18,7 @@ coordinates. Over the whole manifold, skip the pullback.
 
 A tensor without form indices is turned into a form first (`star` needs a metric):
 
-* (): `C.pullback(X).star()`
+* (): `C.map.pullback(X).star()`
 * (μ↑): `X.lower().as_form()` gives one form index; `.star()` after it gives n − 1, where n is
   the dimension of X's manifold. Then pull back.
 
@@ -50,8 +50,8 @@ D = Manifold([rho, phi], ambient=P, map={x: rho * sp.cos(phi), y: rho * sp.sin(p
 C = Manifold([u], ambient=P, map={x: sp.cos(u), y: sp.sin(u)})                          # its boundary: ρ = 1
 
 w = P.one_form([-y, x])                                                 # (μ)
-D.pullback(w.wedge_d()).integrate({rho: (0, 1), phi: (0, 2*sp.pi)})     # d∧w: (μ ν)
-C.pullback(w).integrate({u: (0, 2*sp.pi)})
+D.map.pullback(w.wedge_d()).integrate({rho: (0, 1), phi: (0, 2*sp.pi)})     # d∧w: (μ ν)
+C.map.pullback(w).integrate({u: (0, 2*sp.pi)})
 ```
 
 ```text
@@ -67,7 +67,7 @@ X, Y, Z = E.coords
 a, b = sp.symbols("a b", real=True)
 sphere = Manifold([a, b], ambient=E, map={X: sp.sin(a) * sp.cos(b), Y: sp.sin(a) * sp.sin(b), Z: sp.cos(a)})
 v = E.vector([X, Y, Z])                                                 # (μ↑)
-sphere.pullback(v.lower().as_form().star()).integrate({a: (0, sp.pi), b: (0, 2*sp.pi)})
+sphere.map.pullback(v.lower().as_form().star()).integrate({a: (0, sp.pi), b: (0, 2*sp.pi)})
 ```
 
 ```text

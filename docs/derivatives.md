@@ -136,7 +136,7 @@ S = Manifold([lam, kap], ambient=B, map={t: lam, r: r0 + kap, th: sp.pi/2, ph: 0
 d_lam, d_kap = S.vector([1, 0]), S.vector([0, 1])
 u, xi = S.map.d()(d_lam), S.map.d()(d_kap)
 A = u.curvature()(d_lam)(d_kap)                                         # R(u, ξ)u
-guu = (S.along(B.g) @ u) @ u
+guu = (S.map.along(B.g) @ u) @ u
 print(sp.simplify((A.data[1] / xi.data[1] / -guu.value).subs(kap, 0)))
 ```
 

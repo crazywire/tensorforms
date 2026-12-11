@@ -318,12 +318,12 @@ class Tensor(Derivatives, Products):
         coordinate, antisymmetric. Orientation: the coordinate order. Returns a plain value
         (sympy's unevaluated Integral if it can't do it). Star turns what you have into a form:
         a scalar f → f.star(); a vector's flux → v.lower().as_form().star(). A lower degree: pull
-        it back onto a submanifold of that dimension first, C.pullback(X)."""
+        it back onto a submanifold of that dimension first, C.map.pullback(X)."""
         M, n = self.manifold, self.manifold.dim
         if len(self.indices) != n or not all(s.is_form for s in self.indices):
             raise IndexMismatchError(f"integrate: needs a form with {n} form indices, one per coordinate; "
                                      f"got {self.declaration()} (a scalar f: integrate f.star(); "
-                                     f"a lower degree: pull it back onto a submanifold first, C.pullback(X))")
+                                     f"a lower degree: pull it back onto a submanifold first, C.map.pullback(X))")
         if n > 1 and self.equals(self.alt()) is not True:
             raise IndexMismatchError("integrate: not shown antisymmetric; X.alt() gives a form (and changes X)")
         if not isinstance(ranges, dict):

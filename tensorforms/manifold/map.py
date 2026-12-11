@@ -11,9 +11,10 @@ from types import MappingProxyType
 import numpy as np
 import sympy as sp
 
-from ..errors import InvalidCoordinateError
+from ..errors import IndexMismatchError, InvalidCoordinateError, ManifoldMismatchError
 from ..tensor.index import Index
 from ..tensor.labels import _new_label
+from ..tensor.products import _assert_tensor
 from ..tensor.tensor import Tensor
 
 
@@ -46,5 +47,56 @@ class Map:
         mu = Index(_new_label(S.tangent, S, [a.label]), S.tangent).form
         return Tensor(S, data, [a.up, mu], copy=False)
 
+    def along(self, X):
+        """X, a tensor on the target (or a manifold further up), read at the source's points: the rule
+        substituted into its components. Every index keeps its label, arrow, type and space, e.g.
+        L.map.along(B.g) is B's metric along L, still taking B's vectors. A pullback of no index."""
+        return self._pullback(X, ())
+
+    def pullback(self, X, *indices):
+        """X, a tensor on the target (or a manifold further up), carried onto the source: the rule
+        substituted into its components, then each down or form index multiplied by E = self.d().
+        Up indices only when source and target have the same dimension (a change of coordinates):
+        each is multiplied by E⁻¹. Otherwise an up index may point off the source, so it is refused.
+        With indices named (by label or Index), only those are carried; the others stay in their
+        space, e.g. C.map.pullback(Γ, "μ"): Γ along C, its values still in the ambient's.
+        Each index keeps its label, arrow and type."""
+        return self._pullback(X, indices or None)
+
+    def _pullback(self, X, indices):
+        """pullback carrying the named indices: None for all of them, () for none (along). From
+        further up, one map at a time."""
+        _assert_tensor(X)
+        _assert_on_target(self, X)
+        S, P = self.source, self.target
+        if X.manifold is not P:
+            X = P.map._pullback(X, indices)                    # first onto the target, then here
+        carried = range(len(X.indices)) if indices is None else sorted({X.position(i) for i in indices})
+        for i in carried:
+            s = X.indices[i]
+            if s.is_up and S.dim != P.dim:
+                raise IndexMismatchError(f"pullback: {s.label} is an up index; only down and form indices carry over "
+                                         f"(up indices only when the dimensions match: a change of coordinates)")
+            if s.space is not P.tangent:
+                raise NotImplementedError(f"pullback: index {s.label} is not in {P.tangent.label}")
+        at = self.rule
+        data = np.vectorize(lambda e: sp.sympify(e).subs(at, simultaneous=True), otypes=[object])(X.data)
+        Y = Tensor(S, data, X.indices, copy=False)             # X along the source: still the target's indices
+        if not carried:
+            return Y
+        E = self.d().as_value()                                # (a↑ μ↓): E^a_μ = ∂x^a/∂u^μ
+        if any(X.indices[i].is_up for i in carried):
+            Einv = E.inverse()                                 # (μ↑ a↓): ∂u^μ/∂x^a; E has full rank (checked at creation)
+        for i in carried:                                      # each index in place: E on down and form, E⁻¹ on up
+            Y = Y.apply(Einv, i, 1) if X.indices[i].is_up else Y.apply(E, i, 0)
+        return Y.relabel_indices({i: s.label for i, s in enumerate(X.indices)})   # each keeps its label
+
     def __repr__(self):
         return repr(dict(self.rule))
+
+
+def _assert_on_target(F, X):
+    """X must be on F's target, or a manifold further up."""
+    from .manifold import _iter_ambients
+    if X.manifold is not F.target and X.manifold not in _iter_ambients(F.target):
+        raise ManifoldMismatchError("the tensor must be on an ambient manifold")

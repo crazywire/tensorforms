@@ -102,7 +102,7 @@ u = sp.Symbol("u", real=True)
 P = Manifold([x, y], label="P", metric=[[1, 0], [0, 1]])
 C = Manifold([u], label="C", ambient=P, map={x: sp.cos(u), y: sp.sin(u)})   # the unit circle
 C.g                                   # [[1]]: du², from P's metric
-C.pullback(P.one_form([-y, x])).simplify()   # [1]: −y dx + x dy on the circle is du
+C.map.pullback(P.one_form([-y, x])).simplify()   # [1]: −y dx + x dy on the circle is du
 ```
 
 A coordinate held fixed is the same thing: the sphere r = 1 in spherical coordinates is
@@ -117,11 +117,11 @@ and `pullback` then carries every tensor, up indices included.
 | `C.ambient` | the manifold C sits in |
 | `C.map` | the map from C to the ambient: each ambient coordinate written in C's, `{x: cos(u), y: sin(u)}`. Not a tensor; `C.map.rule` is the dictionary |
 | `C.map.d()` | E (a↑ μ), C's coordinate frame in ambient components: the map's translation of arrows |
-| `C.along(X)` | X, a tensor on the ambient, read at C's points (the map substituted); its indices stay the ambient's: `C.along(P.g)` still takes P's vectors |
-| `C.pullback(X)` | X, a tensor on the ambient, carried onto C: substitute the map, multiply each down or form index by E, and each up index by E⁻¹ (same dimension only) |
-| `C.pullback(X, "μ", …)` | only the named indices carried; the others stay in their space: `C.pullback(Γ, "μ")` is Γ along C, its values still the ambient's |
+| `C.map.along(X)` | X, a tensor on the ambient, read at C's points (the map substituted); its indices stay the ambient's: `C.map.along(P.g)` still takes P's vectors |
+| `C.map.pullback(X)` | X, a tensor on the ambient, carried onto C: substitute the map, multiply each down or form index by E, and each up index by E⁻¹ (same dimension only) |
+| `C.map.pullback(X, "μ", …)` | only the named indices carried; the others stay in their space: `C.map.pullback(Γ, "μ")` is Γ along C, its values still the ambient's |
 
-`along` and `pullback` also take a tensor from further up (an ambient's ambient), one ambient at a time.
+`C.map.along` and `C.map.pullback` also take a tensor from further up (an ambient's ambient), one map at a time.
 
 Integrating over a submanifold: see [Integration](integration.md).
 
